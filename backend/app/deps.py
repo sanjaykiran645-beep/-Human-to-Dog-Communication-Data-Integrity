@@ -1,22 +1,22 @@
-"""Auth dependencies. Ownership is always taken from the verified token, never the client."""
+"""Workspace dependencies. Ownership is derived solely from the hashed X-Workspace-Key header."""
 
 from __future__ import annotations
 
+import hashlib
 import os
+import re
 import threading
 import time
 from collections import defaultdict, deque
 
 from fastapi import Depends, Header, HTTPException, Request, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from . import models
 from .config import RATE_LIMIT_ANALYZE, RATE_LIMIT_AUTH, RATE_LIMIT_GENERAL, RATE_LIMIT_GENERATE, RATE_LIMIT_WINDOW_SEC
 from .db import get_db
-from .security import decode_token
 
-bearer = HTTPBearer(auto_error=False)
+_WORKSPACE_KEY_RE = re.compile(r"^[A-Za-z0-9._-]{16,128}$")
 
 _hits: dict[str, deque[float]] = defaultdict(deque)
 _hits_lock = threading.Lock()
@@ -75,23 +75,43 @@ def limit_generate(request: Request) -> None:
     rate_limit(request, "generate", RATE_LIMIT_GENERATE)
 
 
-def get_current_user(
+def get_workspace_id(
     request: Request,
-    creds: HTTPAuthorizationCredentials | None = Depends(bearer),
-    db: Session = Depends(get_db),
+    x_workspace_key: str | None = Header(default=None, alias="X-Workspace-Key"),
     x_user_id: str | None = Header(default=None, alias="X-User-Id"),
-) -> models.User:
-    """Ignore any client-supplied user id header. Identity comes only from the JWT."""
+) -> str:
+    """Validate X-Workspace-Key and return its SHA-256 derived workspace ID. Ignores X-User-Id."""
     _ = x_user_id  # explicitly discarded
     rate_limit(request, "general", RATE_LIMIT_GENERAL)
-    if creds is None or creds.scheme.lower() != "bearer":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
-    payload = decode_token(creds.credentials)
-    user_id = payload.get("sub")
-    if not user_id:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-    user = db.get(models.User, user_id)
+    raw = (x_workspace_key or "").strip()
+    if not raw or not _WORKSPACE_KEY_RE.fullmatch(raw):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Valid X-Workspace-Key header is required",
+        )
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:36]
+
+
+def get_current_user(
+    workspace_id: str = Depends(get_workspace_id),
+    db: Session = Depends(get_db),
+) -> models.User:
+    """Resolve or auto-provision an anonymous device workspace record from the hashed X-Workspace-Key."""
+    user = db.get(models.User, workspace_id)
     if user is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
-    request.state.access_token = creds.credentials
+        user = models.User(
+            id=workspace_id,
+            email=f"ws-{workspace_id}@workspace.local",
+            password_hash="!",
+            name="Device Workspace",
+        )
+        db.add(user)
+        try:
+            db.commit()
+            db.refresh(user)
+        except Exception:
+            db.rollback()
+            user = db.get(models.User, workspace_id)
+            if user is None:
+                raise
     return user

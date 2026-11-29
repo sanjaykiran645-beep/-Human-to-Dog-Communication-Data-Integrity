@@ -1,6 +1,5 @@
 import { Component } from "react";
 import type { ErrorInfo, ReactNode } from "react";
-import { clearSession } from "../api";
 
 interface Props {
   children: ReactNode;
@@ -34,17 +33,6 @@ export default class ErrorBoundary extends Component<Props, State> {
     } else {
       window.location.reload();
     }
-  };
-
-  handleClearSession = () => {
-    try {
-      clearSession();
-    } catch {
-      /* ignore */
-    }
-    this.setState({ hasError: false, error: null });
-    window.location.hash = "#/";
-    window.location.reload();
   };
 
   render() {
@@ -102,8 +90,7 @@ export default class ErrorBoundary extends Component<Props, State> {
               {this.props.fallbackTitle || "Unable to display this view"}
             </h2>
             <p style={{ margin: "0 0 16px", fontSize: "0.9rem", color: "var(--ink-2, #6E6256)", lineHeight: 1.5 }}>
-              A client-side rendering exception was isolated by CanineSense AI to prevent an application failure. Your
-              session and data remain secure.
+              A client-side rendering exception was isolated to prevent an application failure. Locally stored recordings are unchanged.
             </p>
             {this.state.error?.message && (
               <pre
@@ -139,23 +126,6 @@ export default class ErrorBoundary extends Component<Props, State> {
                 }}
               >
                 Return to Overview
-              </button>
-              <button
-                type="button"
-                onClick={this.handleClearSession}
-                className="btn ghost"
-                style={{
-                  background: "transparent",
-                  border: "1px solid var(--line, #E5D9C3)",
-                  color: "var(--ink, #382820)",
-                  padding: "8px 16px",
-                  borderRadius: 8,
-                  fontSize: "0.85rem",
-                  fontWeight: 500,
-                  cursor: "pointer",
-                }}
-              >
-                Reset Session &amp; Reload
               </button>
             </div>
           </div>

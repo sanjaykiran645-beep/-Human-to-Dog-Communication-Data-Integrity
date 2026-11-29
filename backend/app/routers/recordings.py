@@ -182,6 +182,7 @@ def run_analysis_pipeline(
             "weight_kg": dog.weight_kg,
             "breed": dog.breed,
             "sex": dog.sex,
+            "age_years": dog.age_years,
             "name": dog.name,
             "breed_intelligence": resolve_breed_intelligence(
                 dog.breed,

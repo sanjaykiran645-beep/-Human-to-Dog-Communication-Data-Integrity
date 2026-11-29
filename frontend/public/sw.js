@@ -2,7 +2,7 @@
 // Strictly caches only immutable static shell assets (CSS, JS, branding icon).
 // NEVER caches private recordings, user data, or /api requests.
 
-const CACHE_NAME = "caninesense-shell-v2";
+const CACHE_NAME = "caninesense-shell-v3";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -10,17 +10,19 @@ self.addEventListener("install", () => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    })
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.map((key) => {
+            if (key !== CACHE_NAME) {
+              return caches.delete(key);
+            }
+          })
+        )
+      )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
@@ -31,10 +33,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2. Navigation / SPA shell requests - Network-first so deployments update immediately
-  if (event.request.mode === "navigate") {
+  // 2. Navigation / SPA shell requests - Network-first (no HTTP cache) so deployments update immediately
+  if (event.request.mode === "navigate" || url.pathname.endsWith("/index.html")) {
     event.respondWith(
-      fetch(event.request).catch(() => {
+      fetch(event.request, { cache: "no-store" }).catch(() => {
         return caches.match(event.request);
       })
     );

@@ -46,24 +46,26 @@ def _reset_rate_limits():
 
 @pytest.fixture
 def user_a(client: TestClient) -> dict:
-    email = f"a-{os.urandom(4).hex()}@example.com"
-    res = client.post("/api/auth/register", json={"email": email, "password": "correcthorse", "name": "Ada"})
-    assert res.status_code == 200, res.text
-    data = res.json()
-    return {"token": data["access_token"], "user": data["user"], "email": email}
+    import hashlib
+    import uuid
+
+    ws_key = str(uuid.uuid4())
+    ws_id = hashlib.sha256(ws_key.encode("utf-8")).hexdigest()[:36]
+    return {"token": ws_key, "workspace_key": ws_key, "user": {"id": ws_id}}
 
 
 @pytest.fixture
 def user_b(client: TestClient) -> dict:
-    email = f"b-{os.urandom(4).hex()}@example.com"
-    res = client.post("/api/auth/register", json={"email": email, "password": "correcthorse", "name": "Bea"})
-    assert res.status_code == 200, res.text
-    data = res.json()
-    return {"token": data["access_token"], "user": data["user"], "email": email}
+    import hashlib
+    import uuid
+
+    ws_key = str(uuid.uuid4())
+    ws_id = hashlib.sha256(ws_key.encode("utf-8")).hexdigest()[:36]
+    return {"token": ws_key, "workspace_key": ws_key, "user": {"id": ws_id}}
 
 
 def auth_header(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
+    return {"X-Workspace-Key": token}
 
 
 def write_tone(path: Path, freq: float, seconds: float, sr: int = 22050, noise: float = 0.0) -> Path:

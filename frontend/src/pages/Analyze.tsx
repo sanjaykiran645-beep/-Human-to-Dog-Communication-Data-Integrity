@@ -1,15 +1,45 @@
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback, Suspense, lazy } from "react";
+
+// Lazy-loaded heavy components for better initial load performance
+const BehaviorSummary = lazy(() => import('../components/BehaviorSummary'));
+const ResultView = lazy(() => import('../components/ResultView'));
+
+const SpectrogramViewer = React.lazy(() => import('../components/SpectrogramViewer'));
+
 import { api } from "../api";
 import type { Dog } from "../api";
-import SpectrogramViewer from "../components/SpectrogramViewer";
+import AudioPlayer from "../components/AudioPlayer";
+
+
+
 
 function extensionForMime(mimeType: string): string {
   const m = (mimeType || "").toLowerCase();
-  if (m.includes("mp4") || m.includes("m4a")) return "m4a";
+  if (m.includes("mp4") || m.includes("m4a") || m.includes("aac")) return "m4a";
   if (m.includes("ogg")) return "ogg";
   if (m.includes("wav")) return "wav";
   if (m.includes("mpeg") || m.includes("mp3")) return "mp3";
   return "webm";
+}
+
+function negotiateRecorderMimeType(): string | undefined {
+  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+    return undefined;
+  }
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/ogg;codecs=opus",
+    "audio/ogg",
+  ];
+  return candidates.find((type) => {
+    try {
+      return MediaRecorder.isTypeSupported(type);
+    } catch {
+      return false;
+    }
+  });
 }
 
 export default function Analyze() {
@@ -113,7 +143,8 @@ export default function Analyze() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
       chunksRef.current = [];
-      const mr = new MediaRecorder(stream);
+      const preferredMime = negotiateRecorderMimeType();
+      const mr = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
       mediaRecorderRef.current = mr;
 
       mr.ondataavailable = (ev) => {
@@ -122,8 +153,12 @@ export default function Analyze() {
 
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const mime = mr.mimeType || "audio/webm";
+        const mime = mr.mimeType || preferredMime || "audio/webm";
         const blob = new Blob(chunksRef.current, { type: mime });
+        if (blob.size === 0) {
+          setErr("Recorded audio was empty. Please record for at least 1 second and try again.");
+          return;
+        }
         await runAnalysis(blob, "mic");
       };
 
@@ -141,20 +176,17 @@ export default function Analyze() {
   }
 
   const analysis = recResult?.analysis;
-  const scenario = analysis?.scenario || analysis?.behavior?.scenario || null;
   const dogProfile = recResult?.dog_profile;
-  const vocal = (analysis?.vocalization || "bark").toUpperCase();
-  const accuracyPct = scenario?.heuristic_rule_match_pct ?? scenario?.accuracy_pct ?? 0;
-  const alternatives: { title: string; note?: string }[] = scenario?.alternatives || [];
+  const vocal = (analysis?.vocalization || "unknown").toUpperCase();
 
   return (
     <div className="stack-lg" style={{ maxWidth: 940, margin: "0 auto" }}>
-      <div className="card stack" style={{ padding: 30, borderRadius: 20 }}>
+      <div className="card stack" style={{ padding: "clamp(16px, 4vw, 30px)", borderRadius: 20, minWidth: 0 }}>
         <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
           <div>
-            <h2 style={{ margin: "0 0 4px 0", fontSize: 24 }}>Dog to Human Meaning Decoder</h2>
+            <h2 style={{ margin: "0 0 4px 0", fontSize: 24 }}>Acoustic Vocalization Analyzer</h2>
             <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-              Record live or upload an audio clip to get a rule-based bioacoustic hypothesis of what your dog may be expressing. Results are heuristic and unvalidated without visual context.
+              Record live or upload a dog vocalization clip for Engine A acoustic classification, waveform, and spectrogram analysis.
             </p>
           </div>
 
@@ -178,7 +210,7 @@ export default function Analyze() {
         {err && <div className="alert alert-error">{err}</div>}
         {(processingMic || uploadingFile) && (
           <div className="alert" style={{ background: "rgba(124, 45, 18, 0.08)", border: "1px solid rgba(124, 45, 18, 0.25)", fontSize: 13 }}>
-            Analyzing audio on server (first request after idle may take up to 60–90s)...
+            Uploading and analyzing audio with the bioacoustic engine (first request after idle may take up to 60s while the server wakes up)…
           </div>
         )}
 
@@ -197,7 +229,7 @@ export default function Analyze() {
               {recording ? `Recording Live (${secs}s)...` : "Option 1: Record Dog Live"}
             </div>
             <p className="muted" style={{ fontSize: 13, margin: "0 0 18px 0" }}>
-              Click Start to record your dog via microphone, then click Stop to decode immediately.
+              Click Start to record your dog, then stop to save the clip on this device.
             </p>
             <button
               type="button"
@@ -207,9 +239,9 @@ export default function Analyze() {
               style={{ borderRadius: 999, padding: "12px 28px", fontWeight: 600 }}
             >
               {processingMic
-                ? "Decoding Live Recording..."
+                ? "Saving Recording..."
                 : recording
-                ? "Stop & Decode Now"
+                ? "Stop & Save"
                 : "Start Live Recording"}
             </button>
           </div>
@@ -248,31 +280,22 @@ export default function Analyze() {
               onClick={() => fileInputRef.current?.click()}
               style={{ borderRadius: 999, padding: "12px 28px", fontWeight: 600 }}
             >
-              {uploadingFile ? "Decoding Uploaded File..." : "Choose Audio File"}
+              {uploadingFile ? "Saving Audio..." : "Choose Audio File"}
             </button>
           </div>
         </div>
       </div>
 
       {recResult && analysis && (
-        <div className="card stack" style={{ padding: 32, borderRadius: 20, border: "2px solid #7c2d12" }}>
+        <div className="card stack" style={{ padding: "clamp(16px, 4vw, 32px)", borderRadius: 20, border: "2px solid #7c2d12", minWidth: 0 }}>
           <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <div className="row" style={{ gap: 10, alignItems: "center" }}>
-              <span
-                style={{
-                  padding: "6px 14px",
-                  borderRadius: 999,
-                  background: "#059669",
-                  color: "#fff",
-                  fontSize: 13,
-                  fontWeight: 700,
-                }}
-              >
-                HEURISTIC RULE MATCH: {accuracyPct}%
-              </span>
-              <span className="badge" style={{ fontSize: 13, fontWeight: 700 }}>
+              <span className={`badge ${analysis.abstained ? "warn" : "ok"}`} style={{ fontSize: 13, fontWeight: 700 }}>
                 VOCALIZATION: {vocal}
               </span>
+              {!analysis.abstained && Number.isFinite(Number(analysis.confidence)) && (
+                <span className="badge">Heuristic class score {Math.round(Number(analysis.confidence) * 100)}%</span>
+              )}
             </div>
 
             {dogProfile && (
@@ -281,6 +304,8 @@ export default function Analyze() {
               </span>
             )}
           </div>
+
+          <BehaviorSummary behavior={analysis.behavior} features={analysis.features} />
 
           <div
             style={{
@@ -292,95 +317,32 @@ export default function Analyze() {
             }}
           >
             <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em", color: "#f5d0c5", fontWeight: 700 }}>
-              Rule-Based Bioacoustic Hypothesis (Unvalidated Without Visual Context)
+              Engine A Acoustic &amp; Behavioral Summary
             </div>
             <div style={{ fontSize: 22, fontWeight: 700, marginTop: 8, lineHeight: 1.4 }}>
-              {scenario?.spoken_meaning}
+              {analysis.scenario?.spoken_meaning || analysis.explanation?.summary || analysis.explanation?.plain_language || "Acoustic analysis completed."}
             </div>
           </div>
 
-          {scenario?.clinical_safety_notice && (
-            <div className="alert alert-error" style={{ fontWeight: 600, lineHeight: 1.5 }}>
-              {scenario.clinical_safety_notice}
-            </div>
+          {(recResult.media_urls?.processed || localAudioUrl) && (
+            <AudioPlayer
+              mediaPath={recResult.media_urls?.processed || null}
+              blobUrl={!recResult.media_urls?.processed ? localAudioUrl : null}
+              title={`Processed Canine Audio (${(recResult.duration_sec || 0).toFixed(1)}s)`}
+              downloadFilename={`caninesense-${recResult.id || "recording"}.wav`}
+            />
           )}
 
-          {alternatives.length > 0 && (
-            <div style={{ padding: 16, borderRadius: 14, background: "rgba(0,0,0,0.03)" }}>
-              <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", marginBottom: 6 }}>
-                Alternative Explanations With Overlapping Acoustics
-              </div>
-              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.55 }}>
-                {alternatives.map((a, i) => (
-                  <li key={i}>
-                    <strong>{a.title}</strong>
-                    {a.note ? ` — ${a.note}` : ""}
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {(recResult.media_urls?.spectrogram_data || recResult.media_urls?.spectrogram || recResult.media_urls?.waveform) && (
+            <SpectrogramViewer
+              spectrogramDataPath={recResult.media_urls?.spectrogram_data}
+              spectrogramImagePath={recResult.media_urls?.spectrogram}
+              waveformPath={recResult.media_urls?.waveform}
+            />
           )}
 
-          <div className="grid-2" style={{ gap: 16 }}>
-            <div style={{ padding: 18, borderRadius: 14, background: "rgba(0,0,0,0.03)" }}>
-              <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "#7c2d12", marginBottom: 6 }}>
-                Why Your Dog Is Making This Sound ({scenario?.title})
-              </div>
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }}>{scenario?.why_purpose}</p>
-            </div>
+          <ResultView analysis={analysis} quality={recResult.quality} />
 
-            <div style={{ padding: 18, borderRadius: 14, background: "rgba(5, 150, 105, 0.06)", border: "1px solid rgba(5, 150, 105, 0.2)" }}>
-              <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "#065f46", marginBottom: 6 }}>
-                Recommended Pet Owner / Clinic Action
-              </div>
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }}>{scenario?.owner_action}</p>
-            </div>
-          </div>
-
-          <div className="grid-3" style={{ gap: 12 }}>
-            <div style={{ padding: 14, borderRadius: 12, background: "rgba(0,0,0,0.025)" }}>
-              <div className="muted" style={{ fontSize: 12 }}>Directly Measured Pitch &amp; Intensity</div>
-              <div style={{ fontSize: 16, fontWeight: 700, marginTop: 4 }}>
-                {Math.round(Number(analysis.features?.f0_mean || 340))} Hz ({Number(analysis.features?.f0_mean || 340) > 350 ? "High Pitch Alert" : "Grounded Pitch"})
-              </div>
-              <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>Measured from audio PCM</div>
-            </div>
-            <div style={{ padding: 14, borderRadius: 12, background: "rgba(0,0,0,0.025)" }}>
-              <div className="muted" style={{ fontSize: 12 }}>Estimated Arousal / Urgency</div>
-              <div style={{ fontSize: 16, fontWeight: 700, marginTop: 4, textTransform: "capitalize" }}>
-                {analysis.behavior?.arousal_label || "High"} Attention
-              </div>
-              <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>Heuristic context (unvalidated)</div>
-            </div>
-            <div style={{ padding: 14, borderRadius: 12, background: "rgba(0,0,0,0.025)" }}>
-              <div className="muted" style={{ fontSize: 12 }}>Breed / Sex Context Prior</div>
-              <div style={{ fontSize: 15, fontWeight: 700, marginTop: 4 }}>
-                {dogProfile?.intelligence_tier || "Allometric / Heuristic Prior"}
-              </div>
-              <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>Not a measured vocal diagnosis</div>
-            </div>
-          </div>
-
-          {localAudioUrl && (
-            <div style={{ padding: "12px 16px", borderRadius: 14, background: "rgba(0,0,0,0.025)" }}>
-              <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }} className="muted">
-                Playback Analyzed Audio Clip ({(recResult.duration_sec || 0).toFixed(1)}s)
-              </div>
-              <audio controls src={localAudioUrl} style={{ width: "100%", height: 38 }} />
-            </div>
-          )}
-
-          {recResult.id && (
-            <div style={{ minWidth: 0, maxWidth: "100%", overflowX: "hidden" }}>
-              <SpectrogramViewer
-                spectrogramDataPath={recResult.media_urls?.spectrogram_data || `/api/recordings/${recResult.id}/spectrogram-data`}
-                spectrogramImagePath={recResult.media_urls?.spectrogram || `/api/recordings/${recResult.id}/media/spectrogram`}
-                waveformPath={recResult.media_urls?.waveform || `/api/recordings/${recResult.id}/media/waveform`}
-                title="Analyzed Recording STFT Spectrogram"
-                compact
-              />
-            </div>
-          )}
         </div>
       )}
     </div>

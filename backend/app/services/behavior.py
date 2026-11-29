@@ -12,6 +12,13 @@ from __future__ import annotations
 from typing import Any
 
 from .. import BEHAVIOR_MODEL_VERSION
+from .bioacoustics_kb import (
+    CONTEXT_GUIDANCE,
+    LEGACY_CONTEXTS,
+    acoustic_dimensions,
+    context_guidance,
+    profile_calibration,
+)
 
 CONTEXTS = [
     "alerting_or_warning",
@@ -44,131 +51,78 @@ def estimate_behavior(
 
     arousal = _arousal(rms, onset, f0, f0_cv, dur)
     arousal_label = "high" if arousal >= 0.66 else "moderate" if arousal >= 0.33 else "low"
+    dimensions = acoustic_dimensions(features)
+    calibration = profile_calibration(dog, features)
 
     if abstained or vocal in {None, "unknown"}:
         return {
             "context": "insufficient_evidence",
+            "legacy_context": "insufficient_evidence",
             "context_confidence": 0.0,
             "alternatives": [],
             "valence": None,
+            "valence_score": None,
             "valence_label": "undetermined",
             "arousal": round(arousal, 3),
             "arousal_label": arousal_label,
+            "body_language_cues": ["Observe posture, ears, tail, gaze, and distance from the trigger"],
+            "owner_guidance": "No behavior is inferred yet. Observe the situation and body language before acting.",
+            "veterinary_guidance": "Consult a veterinarian for pain, breathing difficulty, collapse, or persistent unusual vocalization.",
+            "acoustic_dimensions": dimensions,
+            "profile_calibration": calibration,
             "rationale": (
                 "Vocalization class is unknown or abstained, so behavioral "
                 "interpretation is not justified."
             ),
             "insufficient_evidence": True,
+            "context_confidence_basis": "No behavioral claim is warranted by an unknown or abstained vocalization.",
             "model_version": BEHAVIOR_MODEL_VERSION,
         }
 
-    weak_priors = {
-        "bark": {
-            "alerting_or_warning": 0.22,
-            "excitement": 0.18,
-            "attention_seeking": 0.14,
-            "territorial": 0.12,
-            "playfulness": 0.10,
-        },
-        "growl": {
-            "defensive_or_threat": 0.28,
-            "frustration": 0.14,
-            "territorial": 0.12,
-            "playfulness": 0.10,
-        },
-        "whine": {
-            "attention_seeking": 0.22,
-            "distress_or_discomfort": 0.18,
-            "social_interaction": 0.12,
-            "fear_or_anxiety": 0.10,
-        },
-        "howl": {
-            "social_interaction": 0.24,
-            "attention_seeking": 0.12,
-            "distress_or_discomfort": 0.10,
-        },
-        "yip": {
-            "excitement": 0.22,
-            "playfulness": 0.16,
-            "attention_seeking": 0.12,
-            "fear_or_anxiety": 0.10,
-        },
-        "grunt": {
-            "social_interaction": 0.16,
-            "frustration": 0.10,
-        },
-        "other": {},
-    }
-
-    scores = {c: 0.04 for c in CONTEXTS if c != "insufficient_evidence"}
-    for ctx, w in weak_priors.get(vocal, {}).items():
-        scores[ctx] = scores.get(ctx, 0.0) + w
-
-    if arousal > 0.7 and vocal == "bark":
-        scores["excitement"] += 0.08
-        scores["alerting_or_warning"] += 0.06
-    if arousal < 0.3 and vocal == "whine":
-        scores["distress_or_discomfort"] += 0.05
-    if onset >= 4 and vocal == "bark":
-        scores["alerting_or_warning"] += 0.07
-        scores["frustration"] += 0.04
-
-    ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
-    top_ctx, top_s = ranked[0]
-    total = sum(scores.values()) or 1.0
-    top_p = top_s / total
-    # Priors are weak. Require more than a modest mode and decent acoustic confidence.
-    if top_p < 0.22 or conf < 0.5:
-        context = "insufficient_evidence"
-        context_conf = 0.0
-        insufficient = True
-        rationale = (
-            "Acoustic class is available, but situation, body language, and history "
-            "are missing. Multiple behavioral readings remain plausible."
-        )
-    else:
-        context = top_ctx
-        context_conf = round(float(min(0.55, top_p * conf)), 3)
-        insufficient = False
-        rationale = (
-            f"Weak acoustic prior for a {vocal} with {arousal_label} arousal. "
-            "This is not a diagnosis and is not a unique mapping from sound to intent."
-        )
-
-    valence = None
-    valence_label = "undetermined"
-    # Valence is not reliably recoverable from isolated audio.
-    # We never return a signed valence as a fact.
-
-    alts = [
-        {"context": k, "score": round(v / total, 3)}
-        for k, v in ranked[:4]
-        if k != context
+    context, context_conf, insufficient, rationale = context_guidance(
+        str(vocal),
+        arousal,
+        features,
+        conf,
+    )
+    guidance = CONTEXT_GUIDANCE.get(context, {})
+    valence = guidance.get("valence") if not insufficient else None
+    valence_label = (
+        "positive" if valence is not None and valence > 0.15
+        else "negative" if valence is not None and valence < -0.15
+        else "mixed_or_neutral" if valence is not None
+        else "undetermined"
+    )
+    alternatives = [
+        {"context": name, "legacy_context": legacy, "score": 0.10}
+        for name, legacy in LEGACY_CONTEXTS.items()
+        if name != context
     ]
-
-    size_note = None
-    if dog and dog.get("weight_kg") and f0:
-        # F0 vs size is a consistency check, not an emotion.
-        w = float(dog["weight_kg"])
-        expected = max(120.0, 1400.0 / (w**0.35))
-        size_note = {
-            "dog_weight_kg": w,
-            "observed_f0": round(f0, 1),
-            "rough_size_expected_f0": round(expected, 1),
-            "note": "Size-F0 relationship is approximate and breed-dependent.",
-        }
 
     return {
         "context": context,
+        "legacy_context": LEGACY_CONTEXTS.get(context, "insufficient_evidence"),
         "context_confidence": context_conf,
-        "alternatives": alts,
+        "alternatives": alternatives,
         "valence": valence,
+        "valence_score": valence,
         "valence_label": valence_label,
         "arousal": round(arousal, 3),
         "arousal_label": arousal_label,
+        "body_language_cues": guidance.get("body_language_cues", []),
+        "owner_guidance": guidance.get("owner_guidance", ""),
+        "veterinary_guidance": guidance.get("veterinary_guidance", ""),
+        "acoustic_dimensions": dimensions,
+        "profile_calibration": calibration,
         "rationale": rationale,
         "insufficient_evidence": insufficient,
-        "size_consistency": size_note,
+        "size_consistency": {
+            "dog_weight_kg": calibration.get("weight_kg"),
+            "observed_f0": dimensions.get("f0_mean_hz"),
+            "rough_size_expected_f0": calibration["expected_f0_range_hz"][1],
+            "note": calibration["note"],
+        } if calibration.get("weight_kg") and dimensions.get("f0_mean_hz") else None,
+        "context_confidence_basis": "Heuristic acoustic prior plus profile calibration; not an empirical behavior label.",
         "model_version": BEHAVIOR_MODEL_VERSION,
     }
 

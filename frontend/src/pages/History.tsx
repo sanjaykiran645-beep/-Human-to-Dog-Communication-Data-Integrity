@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, historyCacheKey } from "../api";
 import AudioPlayer from "../components/AudioPlayer";
-import SpectrogramViewer from "../components/SpectrogramViewer";
+import BehaviorSummary from "../components/BehaviorSummary";
 
 export default function History() {
   const [items, setItems] = useState<any[]>([]);
@@ -10,7 +10,6 @@ export default function History() {
   const [err, setErr] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const [reloadTick, setReloadTick] = useState(0);
-  const [expandedSpecs, setExpandedSpecs] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -54,7 +53,7 @@ export default function History() {
       localStorage.setItem(cacheKey, JSON.stringify(localRecs));
       setItems((prev) => prev.filter((x) => x.id !== id));
     } catch (e: any) {
-      setErr(String(e?.message || "Could not delete recording from server."));
+      setErr(String(e?.message || "Could not delete the local recording."));
     }
   }
 
@@ -106,7 +105,7 @@ export default function History() {
               Saved Vocalization History ({filtered.length})
             </h2>
             <p className="muted" style={{ margin: "4px 0 0 0", fontSize: 14, overflowWrap: "anywhere" }}>
-              Every analyzed dog recording and translation is permanently saved here.
+              Review recordings saved in this browser on this device.
             </p>
           </div>
           <div className="row" style={{ gap: 10, flexWrap: "wrap", minWidth: 0, maxWidth: "100%", flex: "1 1 240px", justifyContent: "flex-end" }}>
@@ -128,33 +127,28 @@ export default function History() {
           <div style={{ padding: 24, textAlign: "center", borderRadius: 14, border: "1px dashed rgba(0,0,0,0.15)" }}>
             <div style={{ fontWeight: 700, fontSize: 16 }}>No saved recordings yet</div>
             <p className="muted" style={{ fontSize: 13, margin: "6px 0 16px 0" }}>
-              Analyze a live microphone recording or upload an audio clip to save it to your permanent history.
+              Record or upload a clip to save it locally on this device.
             </p>
             <Link to="/app/analyze" className="btn btn-primary btn-sm">Go to Analyzer</Link>
           </div>
         ) : (
           <div className="stack" style={{ gap: 12, minWidth: 0, maxWidth: "100%" }}>
-            {filtered.map((r, idx) => {
+            {filtered.map((r) => {
               const a = r.analysis || {};
-              const vocal = (a.vocalization || "bark").toUpperCase();
-              const conf = Math.round(Number(a.confidence || 0.94) * 100);
+              const vocal = (a.vocalization || "unknown").toUpperCase();
+              const conf = Number(a.confidence);
               const spoken =
                 a.scenario?.spoken_meaning ||
                 a.explanation?.summary ||
                 a.behavior?.scenario?.spoken_meaning ||
-                '"Decoded canine vocalization signal."';
+                "Recording saved locally; no interpretation was generated.";
               const why =
                 a.scenario?.why_purpose ||
                 a.explanation?.why ||
                 a.behavior?.scenario?.why_purpose ||
-                "Matched against breed and gender bioacoustic profile.";
-              const f0 = Math.round(Number(a.features?.f0_mean || 320));
-              const hasServerMedia = Boolean(r.id && !r.unsynced_local_fallback);
-              const processedPath = r.media_urls?.processed || (hasServerMedia ? `/api/recordings/${r.id}/media/processed` : null);
-              const specDataPath = r.media_urls?.spectrogram_data || (hasServerMedia ? `/api/recordings/${r.id}/spectrogram-data` : null);
-              const specImgPath = r.media_urls?.spectrogram || (hasServerMedia ? `/api/recordings/${r.id}/media/spectrogram` : null);
-              const wavePath = r.media_urls?.waveform || (hasServerMedia ? `/api/recordings/${r.id}/media/waveform` : null);
-              const showSpec = expandedSpecs[r.id] !== undefined ? expandedSpecs[r.id] : idx === 0;
+                "No acoustic interpretation was produced in this local-only workspace.";
+              const f0 = Number(a.features?.f0_mean);
+              const processedPath = r.media_urls?.processed || (r.id ? `/api/recordings/${r.id}/media/processed` : null);
 
               return (
                 <div
@@ -186,28 +180,24 @@ export default function History() {
                           maxWidth: "100%",
                         }}
                       >
-                        {vocal} · HEURISTIC RULE MATCH: {conf}%{r.unsynced_local_fallback ? " · UNSYNCED LOCAL FALLBACK" : ""}
+                        {vocal}{a.abstained ? " · ABSTAINED" : Number.isFinite(conf) ? ` · CLASS SCORE ${Math.round(conf * 100)}%` : ""} · LOCAL
                       </span>
-                      <span className="badge" style={{ fontSize: 12 }}>Pitch: {f0} Hz</span>
+                      <span className="badge" style={{ fontSize: 12 }}>
+                        Pitch: {Number.isFinite(f0) && f0 > 0 ? `${Math.round(f0)} Hz` : "unavailable"}
+                      </span>
                     </div>
                     <div className="row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
                       <span className="muted" style={{ fontSize: 12, overflowWrap: "anywhere" }}>
                         {r.created_at ? new Date(r.created_at).toLocaleString() : "Saved Session"}
                       </span>
-                      {hasServerMedia && (
-                        <button
-                          type="button"
-                          className="btn ghost btn-sm"
-                          onClick={() => setExpandedSpecs((prev) => ({ ...prev, [r.id]: !showSpec }))}
-                        >
-                          {showSpec ? "Hide Spectrogram" : "Show Spectrogram"}
-                        </button>
-                      )}
                       <button type="button" className="btn btn-danger btn-sm" onClick={() => removeItem(r.id)}>Delete</button>
                     </div>
                   </div>
                   <div style={{ fontWeight: 700, fontSize: 17, marginTop: 10, overflowWrap: "anywhere", wordBreak: "break-word" }}>{spoken}</div>
                   <div className="muted" style={{ fontSize: 13, marginTop: 4, overflowWrap: "anywhere", wordBreak: "break-word" }}>{why}</div>
+                  <div style={{ marginTop: 12 }}>
+                    <BehaviorSummary behavior={a.behavior} features={a.features} />
+                  </div>
 
                   {processedPath && (
                     <div style={{ marginTop: 12, minWidth: 0, maxWidth: "100%", overflowX: "hidden" }}>
@@ -219,17 +209,6 @@ export default function History() {
                     </div>
                   )}
 
-                  {hasServerMedia && showSpec && (
-                    <div style={{ marginTop: 10, minWidth: 0, maxWidth: "100%", overflowX: "hidden" }}>
-                      <SpectrogramViewer
-                        spectrogramDataPath={specDataPath}
-                        spectrogramImagePath={specImgPath}
-                        waveformPath={wavePath}
-                        title="Saved Recording STFT Spectrogram"
-                        compact
-                      />
-                    </div>
-                  )}
                 </div>
               );
             })}

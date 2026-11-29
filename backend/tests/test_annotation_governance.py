@@ -1,26 +1,18 @@
+import hashlib
 import os
+import uuid
 import pytest
 from pathlib import Path
-from fastapi.testclient import TestClient
-
-from app.main import app
-from app.db import get_db
-
 
 def auth_header(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
-
-
+    return {"X-Workspace-Key": token}
 
 
 @pytest.fixture
 def auth_user(client):
-    email = f"annotator-{os.urandom(4).hex()}@example.com"
-    r = client.post("/api/auth/register", json={"email": email, "password": "correcthorse123", "name": "Reviewer Owner"})
-    assert r.status_code == 200
-    token = r.json()["access_token"]
-    user_data = client.get("/api/auth/me", headers=auth_header(token)).json()
-    return {"token": token, "email": email, "id": user_data["id"]}
+    ws_key = str(uuid.uuid4())
+    ws_id = hashlib.sha256(ws_key.encode("utf-8")).hexdigest()[:36]
+    return {"token": ws_key, "id": ws_id}
 
 
 def _create_test_recording(client, token: str, tmp_path: Path) -> str:

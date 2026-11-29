@@ -1,30 +1,25 @@
+import uuid
+
 from tests.conftest import auth_header
 
 
-def test_register_login_me(client):
-    email = "auth-flow@example.com"
-    r = client.post("/api/auth/register", json={"email": email, "password": "longenough", "name": "Cam"})
-    assert r.status_code == 200
-    token = r.json()["access_token"]
-    me = client.get("/api/auth/me", headers=auth_header(token))
-    assert me.status_code == 200
-    assert me.json()["email"] == email
-    bad = client.post("/api/auth/login", json={"email": email, "password": "wrongpass1"})
-    assert bad.status_code == 401
-    ok = client.post("/api/auth/login", json={"email": email, "password": "longenough"})
-    assert ok.status_code == 200
+def test_legacy_email_auth_routes_removed(client):
+    assert client.post("/api/auth/register", json={"email": "a@example.com", "password": "longenough", "name": "A"}).status_code in {404, 405}
+    assert client.post("/api/auth/login", json={"email": "a@example.com", "password": "longenough"}).status_code in {404, 405}
+    assert client.get("/api/auth/me").status_code == 404
 
 
-def test_register_duplicate(client):
-    payload = {"email": "dup@example.com", "password": "longenough", "name": "D"}
-    assert client.post("/api/auth/register", json=payload).status_code == 200
-    assert client.post("/api/auth/register", json=payload).status_code == 409
-
-
-def test_unauthenticated_dogs(client):
+def test_missing_or_invalid_workspace_key_rejected(client):
     assert client.get("/api/dogs").status_code == 401
+    assert client.get("/api/dogs", headers={"X-Workspace-Key": "short"}).status_code == 401
+    assert client.get("/api/dogs", headers={"X-Workspace-Key": "invalid key with spaces!"}).status_code == 401
 
 
-def test_short_password_rejected(client):
-    r = client.post("/api/auth/register", json={"email": "s@example.com", "password": "short", "name": "S"})
-    assert r.status_code == 422
+def test_valid_workspace_key_auto_provisions_isolated_workspace(client):
+    key = str(uuid.uuid4())
+    r = client.get("/api/dogs", headers=auth_header(key))
+    assert r.status_code == 200
+    assert r.json() == []
+    assert r.headers.get("X-Content-Type-Options") == "nosniff"
+    assert r.headers.get("X-Frame-Options") == "DENY"
+    assert r.headers.get("Referrer-Policy") == "no-referrer"

@@ -3,7 +3,6 @@ import type { FormEvent } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import Logo from "./Logo";
 import ComplianceModal from "./components/ComplianceModal";
-import { api, clearSession, getUser, isDemoSession } from "./api";
 
 const links = [
   { to: "/app", label: "Dashboard", icon: IconHome, end: true, group: "core" },
@@ -13,41 +12,41 @@ const links = [
   { to: "/app/dogs", label: "Dog profiles", icon: IconDog, end: false, group: "library" },
   { to: "/app/history", label: "History", icon: IconClock, end: false, group: "library" },
   { to: "/app/analytics", label: "Analytics", icon: IconChart, end: false, group: "library" },
-  { to: "/app/settings", label: "Settings", icon: IconGear, end: false, group: "account" },
+  { to: "/app/settings", label: "Settings", icon: IconGear, end: false, group: "system" },
 ];
 
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "/app": {
     title: "Acoustic Lab Overview",
-    subtitle: "Private bioacoustic workspace, corpus metrics, and dual-engine telemetry",
+    subtitle: "Dog profiles and recordings saved in this browser on this device",
   },
   "/app/analyze": {
-    title: "Engine A · Acoustic Analysis",
-    subtitle: "Upload or record dog vocalizations for STFT spectrogram & feature extraction",
+    title: "Local Audio Recorder",
+    subtitle: "Save dog recordings in this browser; classification is unavailable locally",
   },
   "/app/communicate": {
-    title: "Engine B · Vocalization Lab",
-    subtitle: "Reference-driven canine audio retrieval, controlled variation & comparison",
+    title: "Experimental Sound Lab",
+    subtitle: "Synthetic audio is experimental and does not establish canine comprehension",
   },
   "/app/experiments": {
     title: "Engine B · Behavioural Validation Lab",
-    subtitle: "Controlled empirical trials, counterbalanced schedules, and double-blind scoring",
+    subtitle: "Experimental observations saved locally on this device",
   },
   "/app/dogs": {
     title: "Canine Profiles",
-    subtitle: "Manage private dog profiles for F0-size consistency context",
+    subtitle: "Manage dog profiles stored locally on this device",
   },
   "/app/history": {
     title: "Recording Archive",
-    subtitle: "Inspect historical recordings, spectrograms, waveforms, and acoustic evidence",
+    subtitle: "Review dog audio recordings stored in this browser",
   },
   "/app/analytics": {
     title: "Corpus Analytics & Model Card",
     subtitle: "Vocalization frequency breakdown and transparent model documentation",
   },
   "/app/settings": {
-    title: "Account & Privacy Settings",
-    subtitle: "Security credentials, full JSON data export, and account management",
+    title: "App Preferences",
+    subtitle: "Appearance and local app preferences",
   },
 };
 
@@ -57,12 +56,11 @@ export default function Layout() {
     document.body.setAttribute("data-theme", savedTheme);
     document.documentElement.setAttribute("data-theme", savedTheme);
   }
-  const user = getUser();
   const loc = useLocation();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
-  const onboardingKey = user?.id ? `cs_onboarding_done_${user.id}` : "cs_onboarding_done";
+  const onboardingKey = "cs_onboarding_done";
   const [showWelcome, setShowWelcome] = useState<boolean>(() => {
     const done = localStorage.getItem(onboardingKey) === "1" || localStorage.getItem("cs_onboarding_done") === "1";
     const isDashboard = loc.pathname === "/app" || loc.pathname === "/app/";
@@ -87,16 +85,6 @@ export default function Layout() {
     setShowWelcome(false);
   }
 
-  async function handleLogout() {
-    try {
-      await api("/api/auth/logout", { method: "POST" });
-    } catch {
-      /* ignore */
-    }
-    clearSession();
-    nav("/login");
-  }
-
   function handleHeaderSearch(e: FormEvent) {
     e.preventDefault();
     const q = searchText.trim();
@@ -108,17 +96,9 @@ export default function Layout() {
   }
 
   const meta = PAGE_META[loc.pathname] || PAGE_META["/app"];
-  const initials = (user?.name || user?.email || "CS")
-    .trim()
-    .split(/\s+/)
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
   const coreLinks = links.filter((l) => l.group === "core");
   const libLinks = links.filter((l) => l.group === "library");
-  const accLinks = links.filter((l) => l.group === "account");
+  const systemLinks = links.filter((l) => l.group === "system");
 
   return (
     <div className="app">
@@ -188,7 +168,7 @@ export default function Layout() {
           ))}
 
           <div className="sidebar-section-label">System</div>
-          {accLinks.map((l) => (
+          {systemLinks.map((l) => (
             <NavLink
               key={l.to}
               to={l.to}
@@ -203,32 +183,10 @@ export default function Layout() {
         </nav>
 
         <div className="side-foot">
-          <div className="side-user-row">
-            <div className="side-avatar" aria-hidden="true">
-              {initials}
-            </div>
-            <div className="side-user-meta">
-              <strong>{isDemoSession() ? "Demo Preview Guest" : user?.name || "Researcher"}</strong>
-              {isDemoSession() ? (
-                <span className="badge warn" style={{ fontSize: "0.68rem", padding: "2px 6px" }}>
-                  Simulated Session
-                </span>
-              ) : user?.email ? (
-                <a href={`mailto:${user.email}`} style={{ color: "inherit", textDecoration: "none" }}>
-                  {user.email}
-                </a>
-              ) : (
-                <span>Private workspace</span>
-              )}
-            </div>
-          </div>
           <div className="side-actions">
             <Link to="/app/settings" className="btn ghost" onClick={() => setOpen(false)}>
-              Settings
+              Preferences
             </Link>
-            <button type="button" className="btn ghost" onClick={handleLogout}>
-              {isDemoSession() ? "Exit Demo" : "Sign out"}
-            </button>
           </div>
           <div className="side-legal-links" style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap", fontSize: "0.75rem", color: "var(--muted)" }}>
             <Link to="/privacy-policy" onClick={() => setOpen(false)} style={{ color: "inherit" }}>Privacy</Link>
@@ -237,7 +195,7 @@ export default function Layout() {
             <span>·</span>
             <Link to="/cookie-settings" onClick={() => setOpen(false)} style={{ color: "inherit" }}>Cookies</Link>
             <span>·</span>
-            <Link to="/contact" onClick={() => setOpen(false)} style={{ color: "inherit" }}>Contact</Link>
+            <Link to="/contact" onClick={() => setOpen(false)} style={{ color: "inherit" }}>Project info</Link>
           </div>
         </div>
       </aside>
@@ -297,54 +255,11 @@ export default function Layout() {
               </svg>
             </button>
 
-            <Link to="/app/settings" className="header-user-chip" title="Account & Privacy Settings">
-              <span className="header-user-avatar">{initials}</span>
-              <span>{user?.name || "Account"}</span>
+            <Link to="/app/settings" className="header-user-chip" title="App Preferences">
+              <span>Preferences</span>
             </Link>
           </div>
         </header>
-
-        {isDemoSession() && (
-          <div
-            role="status"
-            style={{
-              background: "#FFF4E5",
-              color: "#663C00",
-              border: "1px solid #FFE2B3",
-              borderRadius: "var(--radius-sm)",
-              padding: "10px 16px",
-              marginBottom: 18,
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 10,
-              fontSize: "0.85rem",
-              fontWeight: 500,
-            }}
-          >
-            <div>
-              <strong>OFFLINE DEMO PREVIEW MODE:</strong> You are exploring an in-browser interface preview with synthetic audio. Real bioacoustic ML classification, authentic reference streaming, and secure user accounts require a connected FastAPI backend.
-            </div>
-            <button
-              type="button"
-              className="btn ghost"
-              style={{
-                padding: "4px 12px",
-                fontSize: "0.78rem",
-                color: "#663C00",
-                borderColor: "#D4A373",
-                fontWeight: 600,
-              }}
-              onClick={() => {
-                clearSession();
-                nav("/login");
-              }}
-            >
-              Exit Demo
-            </button>
-          </div>
-        )}
 
         <Outlet />
       </main>
@@ -366,11 +281,11 @@ export default function Layout() {
               <div>
                 <div className="kicker">Welcome to CanineSense AI</div>
                 <h2 id="welcome-modal-title" style={{ fontSize: "1.65rem", margin: "4px 0 8px" }}>
-                  Hello{user?.name ? `, ${user.name}` : ""} — your private bioacoustic lab is ready
+                  Your dog-only bioacoustic lab is ready
                 </h2>
                 <p style={{ margin: 0, maxWidth: "56ch", fontSize: "0.93rem" }}>
-                  CanineSense AI combines conservative canine vocalization analysis with a reference-driven dog audio
-                  laboratory. Explore your workspace capabilities below.
+                  This build stores dog profiles, recordings, and experimental observations locally. It does not run
+                  the canine classifier or send your data to a backend.
                 </p>
               </div>
               <button
@@ -387,27 +302,25 @@ export default function Layout() {
             <div className="welcome-modal-body">
               <div className="welcome-steps">
                 <div className="welcome-step">
-                  <div className="welcome-step-num">01 · ENGINE A</div>
-                  <h3>Analyze Dog Audio</h3>
+                  <div className="welcome-step-num">01 · LOCAL AUDIO</div>
+                  <h3>Save Dog Audio</h3>
                   <p>
-                    Upload or record WAV, MP3, M4A, OGG, WEBM, or FLAC clips. Inspect STFT spectrograms, F0 contours,
-                    and heuristic vocalization scores with abstention safeguards.
+                    Record or select audio and save it on this device. Classification and acoustic feature extraction
+                    are unavailable in this local-only build.
                   </p>
                 </div>
                 <div className="welcome-step">
-                  <div className="welcome-step-num">02 · ENGINE B</div>
-                  <h3>Reference Vocalizer</h3>
+                  <div className="welcome-step-num">02 · EXPERIMENTS</div>
+                  <h3>Log Observations</h3>
                   <p>
-                    Generate authentic canine vocalizations from 128 validated dog reference clips across 11 categories,
-                    or apply bounded pitch/time variations with side-by-side comparison.
+                    Create dog-focused experimental logs and pseudonymous review notes stored only in this browser.
                   </p>
                 </div>
                 <div className="welcome-step">
-                  <div className="welcome-step-num">03 · PRIVATE CORPUS</div>
+                  <div className="welcome-step-num">03 · LOCAL PROFILES</div>
                   <h3>Dog Profiles &amp; Archive</h3>
                   <p>
-                    Link recordings to your dog profiles, review historical spectrograms, and export your complete JSON
-                    research archive anytime from Settings.
+                    Add dog profiles, review saved audio, and clear all local data in Local Data Settings.
                   </p>
                 </div>
               </div>

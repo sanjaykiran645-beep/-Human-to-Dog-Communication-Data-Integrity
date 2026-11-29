@@ -1,10 +1,7 @@
-import { useEffect } from "react";
-import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { warmupBackend } from "./api";
 import Layout from "./Layout";
-import { DEMO_MODE_ENABLED, clearSession, getToken } from "./api";
-import Landing from "./pages/Landing";
-import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Analyze from "./pages/Analyze";
 import Communicate from "./pages/Communicate";
@@ -23,63 +20,46 @@ import DataDeletion from "./pages/DataDeletion";
 import NotFound from "./pages/NotFound";
 import CookieBanner from "./components/CookieBanner";
 
-function Private({ children }: { children: ReactNode }) {
-  const tok = getToken();
-  if (!tok || (!DEMO_MODE_ENABLED && tok === "cs_demo_token_offline_preview")) {
-    if (tok === "cs_demo_token_offline_preview") clearSession();
-    return <Navigate to="/login" replace />;
-  }
-  return <>{children}</>;
-}
-
 const ROUTE_TITLES: Record<string, { title: string; desc: string }> = {
   "/": {
     title: "CanineSense AI · Bioacoustic Canine Intelligence",
-    desc: "Acoustic intelligence and spectrogram analysis for canine vocalizations. Private, experimental, and scientifically grounded.",
-  },
-  "/login": {
-    title: "Sign In · CanineSense AI Acoustic Lab",
-    desc: "Access your private canine vocalization recordings, spectrograms, and bioacoustic telemetry.",
-  },
-  "/register": {
-    title: "Create Account · CanineSense AI Acoustic Lab",
-    desc: "Register a private bioacoustic workspace for canine vocalization analysis and reference synthesis.",
+    desc: "A local-only workspace for dog profiles, vocalization recordings, and experimental observations.",
   },
   "/app": {
     title: "Dashboard · CanineSense AI Acoustic Lab",
-    desc: "Overview of private canine recordings, acoustic corpus distribution, and dual-engine metrics.",
+    desc: "Overview of dog profiles and recordings stored in this browser on this device.",
   },
   "/app/analyze": {
     title: "Engine A · Acoustic Vocalization Analysis · CanineSense AI",
-    desc: "Upload or record dog vocalizations for STFT spectrogram generation, YIN F0 extraction, and classification.",
+    desc: "Record or select dog audio to save it locally. Classification is unavailable in this local-only build.",
   },
   "/app/communicate": {
     title: "Engine B · Canine Vocalization Lab · CanineSense AI",
-    desc: "Explore authentic canine vocalization reference retrieval and controlled bioacoustic synthesis.",
+    desc: "Explore experimental synthetic audio that does not establish canine comprehension.",
   },
   "/app/experiments": {
     title: "Engine B · Behavioural Validation Lab · CanineSense AI",
-    desc: "Rigorous scientific trials, Latin square randomized counterbalanced schedules, and double-blind video review for canine communication validation.",
+    desc: "Store dog-focused experimental observations locally; these are not validated scientific findings.",
   },
   "/app/dogs": {
     title: "Canine Profiles · CanineSense AI",
-    desc: "Manage dog profiles to provide anatomical and vocalization context for F0 estimation.",
+    desc: "Manage dog profiles stored locally in this browser.",
   },
   "/app/history": {
     title: "Recording Archive · CanineSense AI",
-    desc: "Review past canine vocalization recordings, spectrograms, waveforms, and acoustic features.",
+    desc: "Review dog vocalization recordings stored in this browser.",
   },
   "/app/analytics": {
     title: "Corpus Analytics & Model Card · CanineSense AI",
     desc: "Inspect vocalization frequency distributions, model cards, and transparent evaluation metrics.",
   },
   "/app/settings": {
-    title: "Settings & Privacy · CanineSense AI",
-    desc: "Manage credentials, export complete JSON research archives, or trigger instant account deletion.",
+    title: "Preferences · CanineSense AI",
+    desc: "Manage local app preferences and device-stored dog data.",
   },
   "/privacy-policy": {
     title: "Privacy Policy · CanineSense AI",
-    desc: "Comprehensive privacy policy detailing local DSP audio processing, data retention, and user rights.",
+    desc: "Learn how this local-only workspace stores dog profiles, recordings, and experimental logs.",
   },
   "/terms-of-service": {
     title: "Terms of Service · CanineSense AI",
@@ -95,20 +75,25 @@ const ROUTE_TITLES: Record<string, { title: string; desc: string }> = {
   },
   "/cookie-settings": {
     title: "Cookie Settings · CanineSense AI",
-    desc: "Customize your browser storage and privacy preferences for CanineSense AI.",
+    desc: "Clear dog profiles, recordings, and experimental logs stored on this device.",
   },
   "/contact": {
-    title: "Contact & Support · CanineSense AI",
-    desc: "Direct communication channels for bioacoustic inquiries, support, and privacy requests.",
+    title: "Project information · CanineSense AI",
+    desc: "Project repository information.",
   },
   "/data-deletion": {
-    title: "Data Deletion · CanineSense AI",
-    desc: "Step-by-step instructions for permanent self-service account and audio data erasure.",
+    title: "Manage dog data · CanineSense AI",
+    desc: "Manage locally stored dog profiles and recordings.",
   },
 };
 
 export default function App() {
   const loc = useLocation();
+  const [wakingUp, setWakingUp] = useState(false);
+
+  useEffect(() => {
+    void warmupBackend((waking) => setWakingUp(waking));
+  }, []);
 
   useEffect(() => {
     const meta = ROUTE_TITLES[loc.pathname] || {
@@ -127,10 +112,30 @@ export default function App() {
   }, [loc.pathname]);
   return (
     <>
+      {wakingUp && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            position: "fixed",
+            bottom: 16,
+            right: 16,
+            zIndex: 9999,
+            background: "#1e1b18",
+            color: "#ffffff",
+            padding: "10px 16px",
+            borderRadius: 999,
+            fontSize: 13,
+            fontWeight: 600,
+            boxShadow: "0 8px 24px rgba(0, 0, 0, 0.22)",
+            border: "1px solid rgba(255, 255, 255, 0.16)",
+          }}
+        >
+          Waking up bioacoustic engine…
+        </div>
+      )}
       <Routes>
-        <Route path="/" element={<Landing />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Login />} />
+        <Route path="/" element={<Navigate to="/app" replace />} />
 
         {/* Legal, Privacy & Compliance Public Routes */}
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
@@ -141,14 +146,10 @@ export default function App() {
         <Route path="/contact" element={<Contact />} />
         <Route path="/data-deletion" element={<DataDeletion />} />
 
-        {/* Authenticated Workspace */}
+        {/* Local-only Workspace */}
         <Route
           path="/app"
-          element={
-            <Private>
-              <Layout />
-            </Private>
-          }
+          element={<Layout />}
         >
           <Route index element={<Dashboard />} />
           <Route path="analyze" element={<Analyze />} />

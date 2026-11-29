@@ -3,9 +3,10 @@ from pathlib import Path
 import numpy as np
 
 from app.services.audio import AudioError, assess_quality, preprocess
+from app.services.behavior import estimate_behavior
 from app.services.classifier import classify
 from app.services.explain import explain
-from app.services.features import extract_features
+from app.services.features import extract_features, feature_vector
 from app.services.intent import interpret
 from app.services.synthesis import synthesize
 from tests.conftest import auth_header, write_bursts, write_tone
@@ -35,6 +36,14 @@ def test_howl_like_tone_not_random():
     # A long tonal signal should not be called a yip.
     assert result["vocalization"] != "yip"
     assert feats["duration"] > 2.0
+
+
+def test_feature_vectors_keep_v3_model_compatibility():
+    sr = 22050
+    time = np.arange(sr, dtype=np.float32) / sr
+    features = extract_features((0.2 * np.sin(2 * np.pi * 420 * time)).astype(np.float32), sr)
+    assert feature_vector(features, "v3_307d_yamnet").shape == (307,)
+    assert feature_vector(features, "v4_bioacoustic").shape[0] > 307
 
 
 def test_burst_sequence_not_howl():
@@ -107,6 +116,48 @@ def test_engine_a_missing_invalid_and_event_free_abstention():
     f0_ev = next(e for e in expl["acoustic_evidence"] if e["feature"] == "f0_mean")
     assert f0_ev["available"] is False
     assert f0_ev["value"] == "Unavailable"
+
+
+def test_behavior_abstention_has_no_affect_claim():
+    behavior = estimate_behavior(
+        {"duration": 1.0, "rms": 0.05, "f0_mean": 500.0},
+        {"vocalization": "unknown", "confidence": 0.0, "abstained": True},
+    )
+    assert behavior["context"] == "insufficient_evidence"
+    assert behavior["insufficient_evidence"] is True
+    assert behavior["valence"] is None
+    assert behavior["valence_label"] == "undetermined"
+    assert "acoustic_dimensions" in behavior
+    assert "profile_calibration" in behavior
+
+
+def test_behavior_profile_calibration_and_guidance():
+    behavior = estimate_behavior(
+        {
+            "duration": 1.2,
+            "rms": 0.11,
+            "f0_mean": 420.0,
+            "f0_cv": 0.12,
+            "onset_rate": 4.2,
+            "event_mean_duration": 0.20,
+            "flatness_mean": 0.08,
+            "hnr_db": 12.0,
+            "am_roughness": 0.05,
+            "pulse_cv": 0.10,
+        },
+        {"vocalization": "bark", "confidence": 0.72, "abstained": False},
+        {"breed": "Pug", "weight_kg": 8.0, "age_years": 4.0, "sex": "male"},
+    )
+    assert behavior["context"] == "alert_vigilance"
+    assert behavior["legacy_context"] == "alerting_or_warning"
+    assert behavior["valence_score"] is not None
+    assert behavior["body_language_cues"]
+    assert behavior["owner_guidance"]
+    assert behavior["veterinary_guidance"]
+    assert behavior["acoustic_dimensions"]["f0_mean_hz"] == 420.0
+    assert behavior["profile_calibration"]["breed"] == "Pug"
+    assert behavior["profile_calibration"]["brachycephalic_profile"] is True
+    assert behavior["profile_calibration"]["expected_formants_hz"]
 
 
 def test_intent_come_and_ambiguous():

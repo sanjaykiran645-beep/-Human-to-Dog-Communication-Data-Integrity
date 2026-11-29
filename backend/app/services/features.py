@@ -230,7 +230,25 @@ def extract_features(y: np.ndarray, sr: int = TARGET_SR) -> dict[str, Any]:
     event_durs = [e["duration"] for e in events]
     event_mean_dur = float(np.mean(event_durs)) if event_durs else duration
     event_max_dur = float(np.max(event_durs)) if event_durs else duration
+    event_p10 = float(np.percentile(event_durs, 10)) if event_durs else 0.0
+    event_p50 = float(np.percentile(event_durs, 50)) if event_durs else 0.0
+    event_p90 = float(np.percentile(event_durs, 90)) if event_durs else 0.0
     active_dur_ratio = float(sum(event_durs) / max(duration, 1e-6)) if event_durs else float(np.mean(active))
+
+    ibi = np.diff([e["start"] for e in events]) if len(events) >= 2 else np.asarray([])
+    ibi_mean = float(np.mean(ibi)) if ibi.size else 0.0
+    ibi_std = float(np.std(ibi)) if ibi.size else 0.0
+    ibi_cv = float(ibi_std / (ibi_mean + 1e-9)) if ibi.size else 0.0
+    burst_duty_cycle = float(sum(event_durs) / max(duration, 1e-9))
+    formants, formant_dispersion = _lpc_formants(y_pitch, sr)
+    tke_mean, tke_std, tke_peak = _teager_kaiser_stats(y_pitch)
+    trajectory_onset_sustain, trajectory_sustain_release, trajectory_attack, trajectory_decay = _trajectory_deltas(rms)
+    period_times = np.diff(voiced) if voiced.size >= 2 else np.asarray([])
+    shimmer = (
+        float(np.std(rms_act) / (np.mean(rms_act) + 1e-9))
+        if rms_act.size
+        else 0.0
+    )
 
     harmonic = librosa.effects.harmonic(y_pitch, margin=2.0)
     harm_ratio = float(np.sum(harmonic**2) / (np.sum(y_pitch**2) + 1e-12))
@@ -301,7 +319,26 @@ def extract_features(y: np.ndarray, sr: int = TARGET_SR) -> dict[str, Any]:
         "event_count": event_count,
         "event_mean_duration": event_mean_dur,
         "event_max_duration": event_max_dur,
+        "syllable_duration_p10": event_p10,
+        "syllable_duration_p50": event_p50,
+        "syllable_duration_p90": event_p90,
+        "ibi_mean": ibi_mean,
+        "ibi_std": ibi_std,
+        "ibi_cv": ibi_cv,
+        "burst_duty_cycle": min(1.0, burst_duty_cycle),
         "active_duration_ratio": min(1.0, active_dur_ratio),
+        "formant_f1": formants[0],
+        "formant_f2": formants[1],
+        "formant_f3": formants[2],
+        "formant_dispersion": formant_dispersion,
+        "teager_mean": tke_mean,
+        "teager_std": tke_std,
+        "teager_peak": tke_peak,
+        "shimmer": shimmer,
+        "trajectory_onset_sustain": trajectory_onset_sustain,
+        "trajectory_sustain_release": trajectory_sustain_release,
+        "trajectory_attack": trajectory_attack,
+        "trajectory_decay": trajectory_decay,
         "harmonic_ratio": harm_ratio,
         "spectral_flux": spectral_flux,
         "low_energy_ratio": band_energy["low"],
@@ -340,6 +377,53 @@ def _am_roughness(rms: np.ndarray) -> float:
         return 0.0
     diff = np.abs(np.diff(rms))
     return float(np.mean(diff) / (float(np.mean(rms)) + 1e-9))
+
+
+def _lpc_formants(y: np.ndarray, sr: int) -> tuple[list[float], float]:
+    if y.size < 256 or sr <= 0:
+        return [0.0, 0.0, 0.0], 0.0
+    try:
+        y = y - float(np.mean(y))
+        y = y / (float(np.max(np.abs(y))) + 1e-12)
+        order = 10 if sr >= 16000 else 8
+        coefficients = librosa.lpc(y, order=order)
+        roots = np.roots(np.r_[1.0, -coefficients[1:]])
+        roots = roots[np.imag(roots) >= 0]
+        angles = np.angle(roots)
+        freqs = sorted(float(a * sr / (2 * np.pi)) for a in angles if 90.0 < a * sr / (2 * np.pi) < sr / 2.0)
+        formants = freqs[:3]
+        formants.extend([0.0] * (3 - len(formants)))
+        dispersion = (
+            float(np.mean(np.diff(formants[: len([v for v in formants if v > 0])])))
+            if len([v for v in formants if v > 0]) >= 2
+            else 0.0
+        )
+        return formants, dispersion
+    except Exception:
+        return [0.0, 0.0, 0.0], 0.0
+
+
+def _teager_kaiser_stats(y: np.ndarray) -> tuple[float, float, float]:
+    if y.size < 3:
+        return 0.0, 0.0, 0.0
+    tk = y[1:-1] ** 2 - y[:-2] * y[2:]
+    tk = np.nan_to_num(tk, nan=0.0, posinf=0.0, neginf=0.0)
+    mean = float(np.mean(np.abs(tk)))
+    std = float(np.std(tk))
+    peak = float(np.max(np.abs(tk)))
+    return mean, std, peak
+
+
+def _trajectory_deltas(rms: np.ndarray) -> tuple[float, float, float, float]:
+    if rms.size < 3:
+        return 0.0, 0.0, 0.0, 0.0
+    thirds = np.array_split(rms, 3)
+    means = np.asarray([float(np.mean(t)) for t in thirds], dtype=np.float64)
+    onset_sustain = float(means[1] - means[0])
+    sustain_release = float(means[2] - means[1])
+    attack = float(np.max(np.abs(np.diff(rms[: max(2, rms.size // 3)]))))
+    decay = float(np.max(np.abs(np.diff(rms[rms.size * 2 // 3 :]))) if rms.size * 2 // 3 < rms.size else 0.0)
+    return onset_sustain, sustain_release, attack, decay
 
 
 def _band_energy_ratios(S: np.ndarray, freqs: np.ndarray) -> dict[str, float]:
@@ -493,7 +577,26 @@ def _empty_features(duration: float) -> dict[str, Any]:
         "event_count": 0,
         "event_mean_duration": 0.0,
         "event_max_duration": 0.0,
+        "syllable_duration_p10": 0.0,
+        "syllable_duration_p50": 0.0,
+        "syllable_duration_p90": 0.0,
+        "ibi_mean": 0.0,
+        "ibi_std": 0.0,
+        "ibi_cv": 0.0,
+        "burst_duty_cycle": 0.0,
         "active_duration_ratio": 0.0,
+        "formant_f1": 0.0,
+        "formant_f2": 0.0,
+        "formant_f3": 0.0,
+        "formant_dispersion": 0.0,
+        "teager_mean": 0.0,
+        "teager_std": 0.0,
+        "teager_peak": 0.0,
+        "shimmer": 0.0,
+        "trajectory_onset_sustain": 0.0,
+        "trajectory_sustain_release": 0.0,
+        "trajectory_attack": 0.0,
+        "trajectory_decay": 0.0,
         "harmonic_ratio": 0.0,
         "spectral_flux": 0.0,
         "low_energy_ratio": 0.0,
@@ -505,8 +608,8 @@ def _empty_features(duration: float) -> dict[str, Any]:
     }
 
 
-def feature_vector(features: dict[str, Any]) -> np.ndarray:
-    """Numeric vector for supervised models. Order is stable (v2 enhanced acoustic schema)."""
+def feature_vector(features: dict[str, Any], schema_version: str = "v4_bioacoustic") -> np.ndarray:
+    """Build a numeric model vector using a fixed, artifact-specific feature schema."""
     from .classifier import CLASSES, _class_scores, _softmax
 
     keys = [
@@ -561,8 +664,27 @@ def feature_vector(features: dict[str, Any]) -> np.ndarray:
         "event_count",
         "event_mean_duration",
         "event_max_duration",
+        "syllable_duration_p10",
+        "syllable_duration_p50",
+        "syllable_duration_p90",
+        "ibi_mean",
+        "ibi_std",
+        "ibi_cv",
+        "burst_duty_cycle",
         "active_duration_ratio",
         "harmonic_ratio",
+        "formant_f1",
+        "formant_f2",
+        "formant_f3",
+        "formant_dispersion",
+        "teager_mean",
+        "teager_std",
+        "teager_peak",
+        "shimmer",
+        "trajectory_onset_sustain",
+        "trajectory_sustain_release",
+        "trajectory_attack",
+        "trajectory_decay",
         "low_energy_ratio",
         "mid_energy_ratio",
         "high_energy_ratio",
@@ -570,6 +692,32 @@ def feature_vector(features: dict[str, Any]) -> np.ndarray:
         "crest_factor",
         "spectral_flux",
     ]
+    if schema_version == "v3_307d_yamnet":
+        v4_only_keys = {
+            "syllable_duration_p10",
+            "syllable_duration_p50",
+            "syllable_duration_p90",
+            "ibi_mean",
+            "ibi_std",
+            "ibi_cv",
+            "burst_duty_cycle",
+            "formant_f1",
+            "formant_f2",
+            "formant_f3",
+            "formant_dispersion",
+            "teager_mean",
+            "teager_std",
+            "teager_peak",
+            "shimmer",
+            "trajectory_onset_sustain",
+            "trajectory_sustain_release",
+            "trajectory_attack",
+            "trajectory_decay",
+        }
+        keys = [key for key in keys if key not in v4_only_keys]
+    elif schema_version != "v4_bioacoustic":
+        raise ValueError(f"Unsupported feature schema version: {schema_version}")
+
     base = [float(features.get(k, 0.0) or 0.0) for k in keys]
 
     def _fixed_list(key: str, length: int) -> list[float]:

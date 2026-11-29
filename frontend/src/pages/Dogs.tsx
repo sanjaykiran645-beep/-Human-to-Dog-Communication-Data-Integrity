@@ -71,9 +71,7 @@ export default function Dogs() {
       setBreed("");
       setAge("");
       setWeight("");
-      setSavedMsg(
-        `Profile saved! Heuristic prior active (${sex === "male" ? "Male x0.91 / -9% F0 prior" : "Female x1.08 / +8% F0 prior"}) & allometric breed estimate synced.`
-      );
+      setSavedMsg("Dog profile saved locally on this device.");
       await load();
     } catch (e: any) {
       setErr(e.message);
@@ -97,7 +95,7 @@ export default function Dogs() {
         <div>
           <h2 style={{ margin: "0 0 6px 0", fontSize: 22 }}>Add Canine Profile</h2>
           <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-            Select your dog's name, sex (Male/Female), and breed. Automatically deletes the oldest 3 profiles whenever your list exceeds 10 profiles.
+            Add optional identifying details for your dog. The profile is stored only in this browser and does not currently calibrate analysis.
           </p>
         </div>
 
@@ -114,7 +112,7 @@ export default function Dogs() {
         </div>
 
         <div className="field">
-          <label>Canine Sex / Gender Differentiation *</label>
+          <label>Canine sex *</label>
           <div className="grid-2" style={{ gap: 10 }}>
             <button
               type="button"
@@ -129,7 +127,7 @@ export default function Dogs() {
                 cursor: "pointer",
               }}
             >
-              Male Dog (Heuristic Prior: -9% F0)
+              Male
             </button>
             <button
               type="button"
@@ -144,13 +142,13 @@ export default function Dogs() {
                 cursor: "pointer",
               }}
             >
-              Female Dog (Heuristic Prior: +8% F0)
+              Female
             </button>
           </div>
         </div>
 
         <div className="field">
-          <label>Breed (Allometric &amp; Heuristic Acoustic Prior — Not Clinically Measured)</label>
+          <label>Breed (optional)</label>
           <input value={breed} onChange={(e) => setBreed(e.target.value)} placeholder="e.g. Golden Retriever, American Pit Bull..." />
           <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 8 }}>
             {POPULAR_BREEDS.map((b) => (
@@ -173,24 +171,19 @@ export default function Dogs() {
             <input type="number" step="0.5" min="0" max="30" value={age} onChange={(e) => setAge(e.target.value)} placeholder="e.g. 3" />
           </div>
           <div className="field">
-            <label>Weight in kg (Optional Override)</label>
-            <input type="number" step="0.5" min="0.5" max="110" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="Auto-estimated if blank" />
+            <label>Weight in kg (optional)</label>
+            <input type="number" step="0.5" min="0.5" max="110" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="e.g. 18" />
           </div>
         </div>
 
-        <div style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(0,0,0,0.03)", fontSize: 12, lineHeight: 1.45, color: "#475569" }}>
-          <strong>Parameter Provenance:</strong> Weight/breed defaults use <em>Research-Derived</em> body-mass allometry (Taylor &amp; Reby); male (×0.91) and female (×1.08) pitch multipliers are <em>Heuristic Priors</em>, not measured breed acoustics. Coren rankings reflect trainability only.
-        </div>
-
         <button className="btn btn-primary" disabled={busy} style={{ borderRadius: 999, padding: "12px 24px", fontWeight: 700 }}>
-          {busy ? "Calibrating Gender & Breed Intelligence..." : "Save Dog Profile"}
+          {busy ? "Saving profile..." : "Save Dog Profile"}
         </button>
       </form>
 
       <div className="card stack" style={{ padding: 28, borderRadius: 18 }}>
         <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-          <h2 style={{ margin: 0, fontSize: 22 }}>Your Dogs ({dogs.length} / 10 Max)</h2>
-          <span className="badge" style={{ fontSize: 11 }}>Auto-Deletes Oldest 3 at 11+</span>
+          <h2 style={{ margin: 0, fontSize: 22 }}>Your Dogs ({dogs.length})</h2>
         </div>
 
         {dogs.length === 0 ? (

@@ -1,12 +1,9 @@
 import { Link } from "react-router-dom";
 import Logo from "../Logo";
-import { getToken } from "../api";
 
 const CURRENT_YEAR = new Date().getFullYear();
 
 export default function NotFound() {
-  const inLab = Boolean(getToken());
-
   return (
     <div className="land" style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <header className="land-nav" style={{ maxWidth: 960, margin: "0 auto", width: "100%" }}>
@@ -21,8 +18,8 @@ export default function NotFound() {
           <Link to="/" className="btn ghost">
             Home
           </Link>
-          <Link to={inLab ? "/app" : "/login"} className="btn accent">
-            {inLab ? "Open Lab" : "Sign In"}
+          <Link to="/app" className="btn accent">
+            Open Lab
           </Link>
         </div>
       </header>
@@ -42,8 +39,8 @@ export default function NotFound() {
             <Link to="/" className="btn ghost">
               Return to Home
             </Link>
-            <Link to={inLab ? "/app" : "/login"} className="btn accent">
-              {inLab ? "Go to Dashboard" : "Sign In to Lab"}
+            <Link to="/app" className="btn accent">
+              Go to Dashboard
             </Link>
           </div>
 

@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from . import SYNTH_MODEL_VERSION, BEHAVIOR_MODEL_VERSION, MODEL_VERSION, __version__
 from .config import BACKUP_DIR, BACKUP_MAX_AGE_HOURS, DB_BACKEND, IS_EPHEMERAL_STORAGE, STORAGE_PROVIDER
 from .db import LATEST_MIGRATION_VERSION, get_applied_migrations, init_db
-from .routers import analytics, auth, communicate, dogs, experiments, recordings
+from .routers import analytics, communicate, dogs, experiments, recordings
 from .services.audio import decoder_status, find_ffmpeg
 from .services.durability import check_backup_health
 from .services.inference import is_accuracy_target_met
@@ -33,6 +33,8 @@ app = FastAPI(
 
 _DEFAULT_ORIGINS = (
     "http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:5173,http://localhost:5173,"
+    "http://127.0.0.1:4173,http://localhost:4173,"
+    "https://localhost,http://localhost,capacitor://localhost,"
     "https://sanjaykiran645-beep.github.io"
 )
 CORS_ORIGINS = [o.strip() for o in os.getenv("CANINESENSE_CORS_ORIGINS", _DEFAULT_ORIGINS).split(",") if o.strip()]
@@ -43,8 +45,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "Range", "Accept"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Range", "Accept", "X-Workspace-Key", "X-Requested-With"],
     expose_headers=["Content-Range", "Accept-Ranges", "Content-Length", "Content-Type"],
     max_age=600,
 )
@@ -54,8 +56,8 @@ app.add_middleware(
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "SAMEORIGIN"
-    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Content-Security-Policy"] = f"frame-ancestors {FRAME_ANCESTORS.strip()}"
     if request.url.path.startswith("/assets/") and response.status_code == 200:
         # Vite emits content-hashed filenames, so these are safe to cache forever.
@@ -85,7 +87,6 @@ async def unhandled(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
-app.include_router(auth.router)
 app.include_router(dogs.router)
 app.include_router(recordings.router)
 app.include_router(communicate.router)

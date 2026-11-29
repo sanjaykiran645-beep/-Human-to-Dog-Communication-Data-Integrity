@@ -1,4 +1,3 @@
-export type User = { id: string; email: string; name: string; isDemo?: boolean };
 export type Dog = {
   id: string;
   name: string;
@@ -84,7 +83,7 @@ export type ExperimentalMetrics = {
     acoustic_discrimination_ratio: number;
     target_response_rate: number;
     control_response_rate: number;
-    control_breakdown: Record<string, any>;
+    control_breakdown: Record<string, unknown>;
   };
   learning_and_habituation: {
     session_learning_trajectory: Array<{
@@ -108,336 +107,263 @@ export type ExperimentalMetrics = {
   };
 };
 
-const TOKEN = "cs_token";
-const USER = "cs_user";
-const BACKEND_URL_KEY = "cs_backend_url";
-
-// Cleanup stale legacy demo flag
-try {
-  localStorage.removeItem("cs_demo_mode");
-  localStorage.removeItem("caninesense_demo");
-} catch {}
-
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN);
-}
-
-export function getUser(): User | null {
-  const raw = localStorage.getItem(USER);
-  if (!raw) return null;
+function migrateLocalWorkspace() {
+  let legacyUserId = "demo";
   try {
-    return JSON.parse(raw);
+    const rawUser = localStorage.getItem("cs_user");
+    if (rawUser) {
+      const user: unknown = JSON.parse(rawUser);
+      if (user && typeof user === "object" && "id" in user && typeof user.id === "string" && user.id) {
+        legacyUserId = user.id;
+      }
+    }
   } catch {
-    return null;
+    throw new Error("Could not identify the legacy local workspace for safe migration.");
   }
-}
-
-export const DEMO_MODE_ENABLED =
-  import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_TOUR === "true";
-
-export function isDemoSession(): boolean {
-  return DEMO_MODE_ENABLED && getToken() === "cs_demo_token_offline_preview" && getUser()?.isDemo === true;
-}
-
-export function setSession(token: string, user: User) {
-  localStorage.setItem(TOKEN, token);
-  localStorage.setItem(USER, JSON.stringify(user));
-}
-
-/** Per-user browser cache key so accounts on a shared computer never see each other's history. */
-export function historyCacheKey(): string {
-  let id = "anon";
-  try {
-    id = getUser()?.id || "anon";
-  } catch {}
-  return `cs_saved_history_${id}`;
-}
-
-export function clearSession() {
-  localStorage.removeItem(TOKEN);
-  localStorage.removeItem(USER);
-  localStorage.removeItem("cs_comm_count");
-  // Purge every cached history bucket (all users + legacy unscoped key) on logout.
-  try {
-    for (const k of Object.keys(localStorage)) {
-      if (k.startsWith("cs_saved_history_")) localStorage.removeItem(k);
-    }
-  } catch {}
-}
-export const clearAuth = clearSession;
-
-export function startDemoSession() {
-  if (!DEMO_MODE_ENABLED) {
-    throw new Error("Offline demo mode is disabled in production builds.");
-  }
-  const demoUser: User = {
-    id: "demo_guest",
-    email: "guest@preview.local",
-    name: "Demo Preview Guest",
-    isDemo: true,
-  };
-  setSession("cs_demo_token_offline_preview", demoUser);
-}
-
-export function isAllowedBackendOrigin(rawUrl: string): boolean {
-  if (!rawUrl || !rawUrl.trim()) return false;
-  // Always allowed in development mode
-  if (import.meta.env.DEV) return true;
-
-  try {
-    const parsed = new URL(rawUrl.trim(), window.location.origin);
-    const host = parsed.hostname.toLowerCase();
-
-    // Loopbacks and emulator addresses
-    if (host === "localhost" || host === "127.0.0.1" || host === "10.0.2.2") {
-      return true;
-    }
-
-    // Current app origin
-    if (parsed.origin === window.location.origin) {
-      return true;
-    }
-
-    // Configured env origins
-    const allowedEnvOrigins = [
-      import.meta.env.VITE_API_URL,
-      import.meta.env.VITE_PRODUCTION_BACKEND_URL,
-      "https://caninesense-backend.onrender.com",
-    ].filter(Boolean);
-
-    for (const envOrigin of allowedEnvOrigins) {
+  const namespaces = [
+    ["cs_dogs_v1_", "cs_dogs_v1_demo"],
+    ["cs_recs_v1_", "cs_recs_v1_demo"],
+    ["cs_comm_v1_", "cs_comm_v1_demo"],
+  ];
+  for (const [prefix, target] of namespaces) {
+    const merged = new Map<string, Record<string, unknown>>();
+    const source = `${prefix}${legacyUserId}`;
+    if (source !== target) {
       try {
-        const parsedEnv = new URL(String(envOrigin), window.location.origin);
-        if (parsed.origin === parsedEnv.origin) {
-          return true;
+        const records: unknown = JSON.parse(localStorage.getItem(source) || "[]");
+        if (Array.isArray(records)) {
+          for (const record of records) {
+            if (record && typeof record === "object" && "id" in record) {
+              merged.set(String(record.id), record as Record<string, unknown>);
+            }
+          }
         }
       } catch {
-        /* ignore invalid env URL format */
+        throw new Error(`Could not migrate local workspace data from ${source}.`);
       }
     }
-
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-export function getBackendUrl(): string {
-  if (typeof window !== "undefined") {
-    const host = window.location.hostname;
-    const isCapacitor =
-      window.location.protocol === "capacitor:" ||
-      (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() === true;
-
-    const custom = localStorage.getItem(BACKEND_URL_KEY);
-    if (custom && isAllowedBackendOrigin(custom)) {
-      return custom.replace(/\/+$/, "");
-    }
-
-    const configuredApi = String(
-      import.meta.env.VITE_API_URL || import.meta.env.VITE_PRODUCTION_BACKEND_URL || ""
-    ).trim();
-
-    if (host === "localhost" || host === "127.0.0.1") {
-      if (isCapacitor && configuredApi) {
-        return configuredApi.replace(/\/+$/, "");
+    try {
+      const current: unknown = JSON.parse(localStorage.getItem(target) || "[]");
+      if (Array.isArray(current)) {
+        for (const record of current) {
+          if (record && typeof record === "object" && "id" in record) {
+            merged.set(String(record.id), record as Record<string, unknown>);
+          }
+        }
       }
-      return window.location.origin;
+      if (merged.size) localStorage.setItem(target, JSON.stringify([...merged.values()]));
+    } catch (error) {
+      throw new Error(`Could not initialize local workspace data: ${String(error)}`);
     }
-
-    if (configuredApi) {
-      return configuredApi.replace(/\/+$/, "");
-    }
-
-    return window.location.origin;
   }
-  return "http://127.0.0.1:8000";
+  localStorage.removeItem("cs_token");
+  localStorage.removeItem("cs_user");
+  localStorage.removeItem("cs_backend_url");
+  localStorage.removeItem("cs_demo_mode");
+  localStorage.removeItem("caninesense_demo");
 }
 
-export function setBackendUrl(url: string) {
-  if (!url || !url.trim()) {
-    localStorage.removeItem(BACKEND_URL_KEY);
-    return;
-  }
-  const trimmed = url.trim().replace(/\/+$/, "");
-  if (!isAllowedBackendOrigin(trimmed)) {
-    throw new Error(
-      "Security Error: Custom backend URL must point to localhost, 127.0.0.1, or an authorized CanineSense backend domain in production mode."
-    );
-  }
-  localStorage.setItem(BACKEND_URL_KEY, trimmed);
+migrateLocalWorkspace();
+
+const DEFAULT_PROD_API = "https://caninesense-backend.onrender.com";
+const ANALYZE_TIMEOUT_MS = 180_000;
+const STANDARD_TIMEOUT_MS = 45_000;
+
+export function resolveApiBase(): string {
+  const configured = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
+  if (configured) return configured;
+  if (import.meta.env.DEV) return "";
+  return DEFAULT_PROD_API;
 }
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const isAuthRoute =
-    path === "/api/auth/login" ||
-    path === "/api/auth/register" ||
-    path === "/api/auth/change-password";
+export const API_BASE = resolveApiBase();
 
-  // If in an explicit demo preview session and not an actual account auth attempt, use in-browser mock engine
-  if (isDemoSession() && !isAuthRoute) {
-    const { handleMockApi } = await import("./mockBackend");
-    return handleMockApi<T>(path, init);
+const WORKSPACE_STORAGE_KEY = "cs_workspace_key";
+
+export function historyCacheKey(): string {
+  return "cs_saved_history_local";
+}
+
+function generateWorkspaceKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
   }
-
-  const baseUrl = getBackendUrl();
-  const targetUrl = baseUrl ? `${baseUrl}${path}` : path;
-
-  const headers = new Headers(init.headers || {});
-  const token = getToken();
-  if (token && !isDemoSession()) {
-    headers.set("Authorization", `Bearer ${token}`);
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
   }
-  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function getOrCreateWorkspaceKey(): string {
+  if (typeof localStorage === "undefined") return generateWorkspaceKey();
+  const existing = (localStorage.getItem(WORKSPACE_STORAGE_KEY) || "").trim();
+  if (/^[A-Za-z0-9._-]{16,128}$/.test(existing)) {
+    return existing;
+  }
+  const fresh = generateWorkspaceKey();
+  localStorage.setItem(WORKSPACE_STORAGE_KEY, fresh);
+  return fresh;
+}
+
+export function getMaskedWorkspaceKey(): string {
+  const key = getOrCreateWorkspaceKey();
+  return `ws-••••-${key.slice(-6)}`;
+}
+
+export function rotateWorkspaceKey(): string {
+  const fresh = generateWorkspaceKey();
+  if (typeof localStorage !== "undefined") {
+    localStorage.setItem(WORKSPACE_STORAGE_KEY, fresh);
+    localStorage.removeItem(historyCacheKey());
+  }
+  return fresh;
+}
+
+export async function deleteWorkspaceData(): Promise<void> {
+  await api("/api/workspace", { method: "DELETE" });
+  rotateWorkspaceKey();
+}
+
+function buildAuthHeaders(existing?: HeadersInit, isFormData = false): Headers {
+  const headers = new Headers(existing || {});
+  if (!isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
+  const wsKey = getOrCreateWorkspaceKey();
+  if (!headers.has("X-Workspace-Key")) {
+    headers.set("X-Workspace-Key", wsKey);
+  }
+  return headers;
+}
+
+function combineSignals(timeoutMs: number, externalSignal?: AbortSignal | null): { signal: AbortSignal; cleanup: () => void; didTimeout: () => boolean } {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
+
+  return {
+    signal: controller.signal,
+    didTimeout: () => timedOut,
+    cleanup: () => {
+      window.clearTimeout(timer);
+      if (externalSignal) {
+        externalSignal.removeEventListener("abort", onExternalAbort);
+      }
+    },
+  };
+}
+
+export async function api<T>(path: string, init: RequestInit = {}, timeoutMs?: number): Promise<T> {
+  const isAnalyze = path.includes("/recordings/analyze") || path.includes("/recordings/quick-analyze");
+  const effectiveTimeout = timeoutMs ?? (isAnalyze ? ANALYZE_TIMEOUT_MS : STANDARD_TIMEOUT_MS);
+  const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
+  const headers = buildAuthHeaders(init.headers, isFormData);
+  const url = path.startsWith("http://") || path.startsWith("https://") ? path : `${API_BASE}${path}`;
+  const { signal, cleanup, didTimeout } = combineSignals(effectiveTimeout, init.signal);
 
   try {
-    const res = await fetch(targetUrl, { ...init, headers });
-
-    // Detect static host without backend for authentication routes
-    if (isAuthRoute && (res.status === 405 || res.status === 404)) {
-      throw new Error(
-        "Backend Authentication Service Unavailable: The CanineSense AI FastAPI server is unreachable or offline. Secure authentication requires a live backend service. Simulated login is disabled to protect your credentials. You can explore the interface using 'Offline Demo Tour' below."
-      );
-    }
-
-    if (res.status === 401) {
-      clearSession();
-      if (!window.location.hash.includes("login") && !window.location.hash.includes("register")) {
-        window.location.hash = "#/login";
-      }
-    }
-
+    const res = await fetch(url, { ...init, headers, signal });
     if (!res.ok) {
-      let detail: unknown = res.statusText;
-      try {
-        const j = await res.json();
-        detail = j.detail ?? detail;
-      } catch {
-        /* ignore */
-      }
-      let formattedMsg: string;
-      if (typeof detail === "string") {
-        formattedMsg = detail;
-      } else if (Array.isArray(detail)) {
-        formattedMsg = detail
-          .map((item: any) => {
-            if (typeof item === "string") return item;
-            const field = Array.isArray(item?.loc)
-              ? item.loc.filter((part: any) => part !== "body").join(".")
-              : "";
-            const msg = item?.msg || "Validation error";
-            return field ? `${field}: ${msg}` : msg;
-          })
-          .join("; ");
-      } else if (detail && typeof detail === "object") {
-        formattedMsg = (detail as any).message || (detail as any).msg || JSON.stringify(detail);
+      let detail = `Request failed (${res.status})`;
+      const ct = res.headers.get("content-type") || "";
+      if (ct.includes("application/json")) {
+        try {
+          const body = await res.json();
+          if (body && typeof body.detail === "string" && body.detail) {
+            detail = body.detail;
+          }
+        } catch {
+          // ignore JSON parse errors
+        }
       } else {
-        formattedMsg = String(detail || res.statusText);
+        try {
+          const text = await res.text();
+          if (text.trim()) detail = text.trim().slice(0, 240);
+        } catch {
+          // ignore text read errors
+        }
       }
-      throw new Error(formattedMsg);
+      throw new Error(detail);
     }
-
-    if (res.status === 204) return undefined as unknown as T;
-    return res.json();
-  } catch (err) {
-    // If backend connection failed or network error
-    if (
-      err instanceof TypeError &&
-      (err.message.includes("Failed to fetch") ||
-        err.message.includes("NetworkError") ||
-        err.message.includes("Load failed"))
-    ) {
-      if (isAuthRoute) {
+    if (res.status === 204) {
+      return undefined as T;
+    }
+    return (await res.json()) as T;
+  } catch (err: unknown) {
+    if (err instanceof Error && err.name === "AbortError") {
+      if (didTimeout()) {
         throw new Error(
-          "Backend Authentication Service Unavailable: The CanineSense AI FastAPI server is unreachable or offline. Secure authentication requires a live backend service. Simulated login is disabled to protect your credentials. You can explore the interface using 'Offline Demo Tour' below."
+          isAnalyze
+            ? "Audio analysis timed out while waiting for the bioacoustic engine. If the server was waking up, please retry."
+            : "Request timed out while waiting for the backend server. Please retry."
         );
       }
-      // If user is in demo mode and an unexpected network call failed, fallback to mock
-      if (isDemoSession()) {
-        const { handleMockApi } = await import("./mockBackend");
-        return handleMockApi<T>(path, init);
-      }
-      throw new Error(
-        "Backend Connection Error: Unable to connect to the FastAPI bioacoustic backend server. Please verify network connectivity or backend status."
-      );
+      throw err;
+    }
+    if (err instanceof TypeError) {
+      throw new Error("Could not reach the bioacoustic backend server. Check your internet connection or wait for the server to wake up.");
     }
     throw err;
+  } finally {
+    cleanup();
   }
 }
 
 export async function mediaUrl(path: string): Promise<string> {
-  // Guard against already-complete URLs
-  if (
-    path.startsWith("blob:") ||
-    path.startsWith("data:") ||
-    path.startsWith("http://") ||
-    path.startsWith("https://")
-  ) {
+  if (!path) throw new Error("Empty media path");
+  if (path.startsWith("blob:") || path.startsWith("data:")) {
     return path;
   }
-
-  if (isDemoSession()) {
-    const { getMockMediaUrl } = await import("./mockBackend");
-    return getMockMediaUrl(path);
+  const isAbsolute = path.startsWith("http://") || path.startsWith("https://");
+  if (isAbsolute && API_BASE && !path.startsWith(API_BASE)) {
+    return path;
   }
-
-  const baseUrl = getBackendUrl();
-  const targetUrl = baseUrl ? `${baseUrl}${path}` : path;
-
-  const token = getToken();
-  const headers: Record<string, string> = {};
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-
-  let lastErr: Error | null = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) {
-      await new Promise((r) => (window as any).setTimeout(r, 220 * attempt));
+  const url = isAbsolute ? path : `${API_BASE}${path}`;
+  const headers = buildAuthHeaders(undefined, true);
+  const { signal, cleanup } = combineSignals(STANDARD_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { headers, signal });
+    if (!res.ok) {
+      throw new Error(`Failed to load media (${res.status})`);
     }
-    try {
-      const res = await fetch(targetUrl, { headers, cache: "no-store" });
-      if (res.status === 401) {
-        clearSession();
-        if (!window.location.hash.includes("login") && !window.location.hash.includes("register")) {
-          window.location.hash = "#/login";
-        }
-        throw new Error("Session expired. Please sign in again.");
-      }
-      if (!res.ok) {
-        if ((res.status >= 500 || res.status === 429) && attempt < 2) {
-          continue;
-        }
-        if (isDemoSession()) {
-          const { getMockMediaUrl } = await import("./mockBackend");
-          return getMockMediaUrl(path);
-        }
-        throw new Error(`Media fetch failed (${res.status} ${res.statusText})`);
-      }
-      const rawBlob = await res.blob();
-      if (rawBlob.size === 0 && attempt < 2) {
-        continue;
-      }
-      const ct = res.headers.get("content-type") || "";
-      const inferredType =
-        ct && ct !== "application/octet-stream"
-          ? ct
-          : path.includes("waveform") || path.includes("spectrogram")
-          ? "image/png"
-          : "audio/wav";
-      const typedBlob = rawBlob.type === inferredType ? rawBlob : new Blob([rawBlob], { type: inferredType });
-      return URL.createObjectURL(typedBlob);
-    } catch (err) {
-      lastErr = err instanceof Error ? err : new Error("Could not load media");
-      if (lastErr.message.includes("Session expired")) {
-        throw lastErr;
-      }
-    }
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
+  } finally {
+    cleanup();
   }
+}
 
-  if (isDemoSession()) {
-    const { getMockMediaUrl } = await import("./mockBackend");
-    return getMockMediaUrl(path);
+export async function warmupBackend(onSlowWakeup?: (waking: boolean) => void): Promise<boolean> {
+  let slowTimer: number | null = null;
+  if (onSlowWakeup) {
+    slowTimer = window.setTimeout(() => {
+      onSlowWakeup(true);
+    }, 3000);
   }
-  throw lastErr || new Error("Failed to load media from backend service.");
+  const { signal, cleanup } = combineSignals(STANDARD_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${API_BASE}/api/health`, { method: "GET", signal });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    if (slowTimer !== null) window.clearTimeout(slowTimer);
+    onSlowWakeup?.(false);
+    cleanup();
+  }
 }

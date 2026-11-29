@@ -64,17 +64,16 @@ def test_private_reference_invisible_to_other_user(client, user_a, user_b, tmp_p
     assert r.status_code == 404
 
 
-def test_spoofed_forwarded_for_does_not_reset_rate_limit(client):
+def test_spoofed_forwarded_for_does_not_reset_rate_limit(client, user_a):
     from app import deps
 
     codes = []
     deps._hits.clear()
     try:
-        for i in range(deps.RATE_LIMIT_AUTH + 5):
-            r = client.post(
-                "/api/auth/login",
-                headers={"X-Forwarded-For": f"10.0.0.{i}"},
-                json={"email": "nobody@example.com", "password": "wrongpassword1"},
+        for i in range(deps.RATE_LIMIT_GENERAL + 5):
+            r = client.get(
+                "/api/dogs",
+                headers={**auth_header(user_a["token"]), "X-Forwarded-For": f"10.0.0.{i}"},
             )
             codes.append(r.status_code)
     finally:
@@ -109,5 +108,7 @@ def test_account_delete_erases_priority7_experimental_records(client, user_a):
         },
     )
     assert t_res.status_code == 201
-    assert client.delete("/api/account", headers=hdr).status_code == 200
-    assert client.get("/api/experiments/participants", headers=hdr).status_code == 401
+    assert client.delete("/api/workspace", headers=hdr).status_code == 200
+    after = client.get("/api/experiments/participants", headers=hdr)
+    assert after.status_code == 200
+    assert after.json() == []

@@ -87,21 +87,21 @@
   "dog_overlap": [],
   "n_total_records": 169,
   "n_test_records": 91,
-  "accuracy": 0.8681,
-  "balanced_accuracy": 0.8546,
-  "macro_precision": 0.8018,
-  "macro_recall": 0.8546,
-  "macro_f1": 0.7877,
-  "abstention_rate": 0.0,
-  "ece": 0.144,
-  "brier_score": 0.1481,
+  "accuracy": 0.7473,
+  "balanced_accuracy": 0.6606,
+  "macro_precision": 0.5511,
+  "macro_recall": 0.6606,
+  "macro_f1": 0.5732,
+  "abstention_rate": 0.1099,
+  "ece": 0.1217,
+  "brier_score": 0.1296,
   "reliability_diagram": [
     {
       "bin_range": [
         0.0,
         0.2
       ],
-      "count": 0,
+      "count": 10,
       "mean_confidence": 0.0,
       "empirical_accuracy": 0.0,
       "calibration_gap": 0.0
@@ -122,54 +122,54 @@
         0.6
       ],
       "count": 18,
-      "mean_confidence": 0.522,
-      "empirical_accuracy": 0.8333,
-      "calibration_gap": 0.3114
+      "mean_confidence": 0.513,
+      "empirical_accuracy": 0.6667,
+      "calibration_gap": 0.1537
     },
     {
       "bin_range": [
         0.6,
         0.8
       ],
-      "count": 17,
-      "mean_confidence": 0.7308,
-      "empirical_accuracy": 0.9412,
-      "calibration_gap": 0.2103
+      "count": 48,
+      "mean_confidence": 0.731,
+      "empirical_accuracy": 0.875,
+      "calibration_gap": 0.144
     },
     {
       "bin_range": [
         0.8,
         1.0
       ],
-      "count": 56,
-      "mean_confidence": 0.9272,
-      "empirical_accuracy": 0.8571,
-      "calibration_gap": 0.0701
+      "count": 15,
+      "mean_confidence": 0.8404,
+      "empirical_accuracy": 0.9333,
+      "calibration_gap": 0.0929
     }
   ],
   "per_class": {
     "bark": {
-      "precision": 0.9643,
-      "recall": 0.9818,
-      "f1": 0.973,
+      "precision": 0.9574,
+      "recall": 0.8182,
+      "f1": 0.8823,
       "support": 55
     },
     "growl": {
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1": 1.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
       "support": 2
     },
     "whine": {
-      "precision": 0.4,
+      "precision": 0.3333,
       "recall": 1.0,
-      "f1": 0.5714,
+      "f1": 0.5,
       "support": 4
     },
     "howl": {
-      "precision": 0.875,
+      "precision": 1.0,
       "recall": 0.875,
-      "f1": 0.875,
+      "f1": 0.9333,
       "support": 8
     },
     "yip": {
@@ -179,9 +179,9 @@
       "support": 5
     },
     "unknown": {
-      "precision": 1.0,
+      "precision": 0.4444,
       "recall": 0.4706,
-      "f1": 0.64,
+      "f1": 0.4571,
       "support": 17
     }
   },
@@ -196,17 +196,17 @@
     ],
     "matrix": [
       [
-        54,
+        45,
         0,
         0,
-        1,
         0,
-        0
+        0,
+        10
       ],
       [
         0,
-        2,
         0,
+        2,
         0,
         0,
         0
@@ -249,16 +249,16 @@
     "baseline_name": "Majority Class Predictor (Always 'bark')",
     "baseline_accuracy": 0.6044,
     "baseline_balanced_accuracy": 0.1667,
-    "engine_a_accuracy": 0.8681,
-    "engine_a_balanced_accuracy": 0.8546,
-    "accuracy_gain_over_baseline": 0.2637,
-    "balanced_accuracy_gain": 0.6879
+    "engine_a_accuracy": 0.7473,
+    "engine_a_balanced_accuracy": 0.6606,
+    "accuracy_gain_over_baseline": 0.1429,
+    "balanced_accuracy_gain": 0.4939
   },
   "scientific_assessment": {
     "production_target_balanced_acc": 0.9,
-    "achieved_balanced_accuracy": 0.8546,
+    "achieved_balanced_accuracy": 0.6606,
     "target_met": false,
-    "target_gap": 0.0454,
-    "limitation_summary": "Engine A fails to achieve the 90.0% balanced accuracy target (achieved: 85.46%). High precision on barks is offset by confusion between whines, howls, and ambient unknowns due to high acoustic overlap."
+    "target_gap": 0.2394,
+    "limitation_summary": "Engine A fails to achieve the 90.0% balanced accuracy target (achieved: 66.06%). High precision on barks is offset by confusion between whines, howls, and ambient unknowns due to high acoustic overlap."
   }
 }

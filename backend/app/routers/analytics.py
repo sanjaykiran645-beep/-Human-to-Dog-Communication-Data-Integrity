@@ -374,8 +374,9 @@ def export_data(user: models.User = Depends(get_current_user), db: Session = Dep
     }
 
 
+@router.delete("/workspace")
 @router.delete("/account")
-def delete_account(
+def delete_workspace(
     request: Request,
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),

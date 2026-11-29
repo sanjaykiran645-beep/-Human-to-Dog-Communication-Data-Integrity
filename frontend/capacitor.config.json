@@ -1,5 +1,9 @@
 {
   "appId": "ai.caninesense.app",
   "appName": "CanineSense AI",
-  "webDir": "dist"
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": []
+  }
 }

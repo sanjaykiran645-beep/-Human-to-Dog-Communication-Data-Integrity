@@ -50,7 +50,7 @@ export default function Analytics() {
   let f0Count = 0;
 
   for (const r of recs) {
-    const v = String(r.analysis?.vocalization || "bark").toUpperCase();
+    const v = String(r.analysis?.vocalization || "unknown").toUpperCase();
     counts[v] = (counts[v] || 0) + 1;
     const f0 = Number(r.analysis?.features?.f0_mean || 0);
     if (f0 > 0) {
@@ -59,7 +59,7 @@ export default function Analytics() {
     }
   }
 
-  const avgF0 = f0Count > 0 ? Math.round(totalF0 / f0Count) : 325;
+  const avgF0 = f0Count > 0 ? Math.round(totalF0 / f0Count) : null;
   const maleCount = dogs.filter((d) => (d.sex || "").toLowerCase() !== "female").length;
   const femaleCount = dogs.filter((d) => (d.sex || "").toLowerCase() === "female").length;
   const totalAnalyses = recs.length;
@@ -69,7 +69,7 @@ export default function Analytics() {
       <div className="card stack" style={{ padding: 28, borderRadius: 20 }}>
         <h2 style={{ margin: 0, fontSize: 24 }}>Bioacoustic & Behavioral Analytics</h2>
         <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-          Live telemetry across your saved dog analyses, vocal frequency distributions, and gender-calibrated profiles.
+          Counts are calculated from local recordings and dog profiles. No model metrics are inferred from saved audio.
         </p>
 
         {err && (
@@ -95,7 +95,7 @@ export default function Analytics() {
           <>
             <div className="grid-4" style={{ gap: 14, marginTop: 8 }}>
               <div style={{ padding: 18, borderRadius: 14, background: "rgba(0,0,0,0.03)" }}>
-                <div className="muted" style={{ fontSize: 12 }}>Total Saved Analyses</div>
+                <div className="muted" style={{ fontSize: 12 }}>Saved Recordings</div>
                 <div style={{ fontSize: 28, fontWeight: 800, marginTop: 4 }}>{totalAnalyses}</div>
               </div>
               <div style={{ padding: 18, borderRadius: 14, background: "rgba(0,0,0,0.03)" }}>
@@ -105,8 +105,8 @@ export default function Analytics() {
                 </div>
               </div>
               <div style={{ padding: 18, borderRadius: 14, background: "rgba(0,0,0,0.03)" }}>
-                <div className="muted" style={{ fontSize: 12 }}>Average Vocal Pitch (F0)</div>
-                <div style={{ fontSize: 28, fontWeight: 800, marginTop: 4 }}>{avgF0} Hz</div>
+                <div className="muted" style={{ fontSize: 12 }}>Measured Average Pitch (F₀)</div>
+                <div style={{ fontSize: 28, fontWeight: 800, marginTop: 4 }}>{avgF0 == null ? "—" : `${avgF0} Hz`}</div>
               </div>
               <div style={{ padding: 18, borderRadius: 14, background: "rgba(0,0,0,0.03)" }}>
                 <div className="muted" style={{ fontSize: 12 }}>Translator Signals Sent</div>

@@ -4,9 +4,9 @@
  * such as GitHub Pages (where no Python/FastAPI backend container is present).
  */
 
-import { getUser, clearSession } from "./api";
 import type { Dog } from "./api";
 import { synthesizeProfileFallbackWav } from "./audio/canineSynth";
+import { deleteLocalRecording, getLocalRecordingUrl, saveLocalRecording } from "./localMedia";
 
 // Helper to generate a realistic waveform PNG via HTML5 Canvas
 export function generateWaveformPng(): string {
@@ -122,7 +122,13 @@ const KEY_DOGS = "cs_dogs_v1";
 const KEY_RECS = "cs_recs_v1";
 const KEY_COMM = "cs_comm_v1";
 
-export function getMockMediaUrl(path: string): string {
+export async function getMockMediaUrl(path: string): Promise<string> {
+  const mediaMatch = path.match(/\/api\/recordings\/([^/]+)\/media\/(?:original|processed)/);
+  if (mediaMatch) {
+    const storedUrl = await getLocalRecordingUrl(mediaMatch[1]);
+    if (!storedUrl) throw new Error("The audio file is not present in this browser's local storage.");
+    return storedUrl;
+  }
   if (path.includes("waveform")) {
     return generateWaveformPng();
   }
@@ -134,12 +140,11 @@ export function getMockMediaUrl(path: string): string {
   if (match) {
     const genId = match[1];
     try {
-      const user = getUser();
-      const suffix = user ? `_${user.id}` : "";
-      const items: any[] = JSON.parse(localStorage.getItem(`${KEY_COMM}${suffix}`) || "[]");
+      const items: any[] = JSON.parse(localStorage.getItem(`${KEY_COMM}_demo`) || "[]");
       const found = items.find((item) => item.id === genId);
       if (found) {
-        return synthesizeProfileFallbackWav(found.vocalization_target || "bark", found.f0_hz, found.duration_sec).blobUrl;
+        const audio = synthesizeProfileFallbackWav(found.vocalization_target || "bark", found.f0_hz, found.duration_sec);
+        return audio.blobUrl;
       }
     } catch {
       // fall through to default
@@ -162,21 +167,19 @@ export async function handleMockApi<T>(path: string, init: RequestInit = {}): Pr
     }
   }
 
-  // Current session user
-  const currentUser = getUser();
-
-  // 1. AUTH: REGISTER & LOGIN (Simulated authentication is strictly disabled)
-  if ((cleanPath === "/api/auth/register" || cleanPath === "/api/auth/login") && method === "POST") {
-    throw new Error(
-      "Simulated authentication disabled: Real backend authentication is required for actual accounts. Use 'Offline Demo Tour' to preview the interface."
-    );
-  }
-
-  // 2. AUTH: LOGOUT
-  if (cleanPath === "/api/auth/logout" && method === "POST") {
-    clearSession();
-    return { status: "ok" } as unknown as T;
-  }
+  const experimentKeys = {
+    participants: "cs_experiment_participants_v1",
+    cues: "cs_experiment_cues_v1",
+    trials: "cs_experiment_trials_v1",
+    schedules: "cs_experiment_schedules_v1",
+    preregistrations: "cs_experiment_preregistrations_v1",
+  };
+  const readList = (key: string): any[] => {
+    const stored = JSON.parse(localStorage.getItem(key) || "[]");
+    if (!Array.isArray(stored)) throw new Error(`Local experiment log is invalid: ${key}`);
+    return stored;
+  };
+  const writeList = (key: string, value: any[]) => localStorage.setItem(key, JSON.stringify(value));
 
   // 4. HEALTH CHECK
   if (cleanPath === "/api/health") {
@@ -193,7 +196,7 @@ export async function handleMockApi<T>(path: string, init: RequestInit = {}): Pr
   }
 
   // 5. DOGS (Canine Profiles)
-  const dogKey = `${KEY_DOGS}_${currentUser?.id || "demo"}`;
+  const dogKey = `${KEY_DOGS}_demo`;
   if (cleanPath === "/api/dogs") {
     if (method === "GET") {
       let dogs: Dog[] = [];
@@ -201,20 +204,6 @@ export async function handleMockApi<T>(path: string, init: RequestInit = {}): Pr
         dogs = JSON.parse(localStorage.getItem(dogKey) || "[]");
       } catch {
         dogs = [];
-      }
-      if (dogs.length === 0) {
-        dogs = [
-          {
-            id: "dog_barnaby",
-            name: "Barnaby",
-            breed: "Golden Retriever",
-            sex: "Male",
-            age_years: 3,
-            weight_kg: 28,
-            notes: "Healthy adult baseline. Typical bark fundamental frequency range: 210-260 Hz.",
-          },
-        ];
-        localStorage.setItem(dogKey, JSON.stringify(dogs));
       }
       return dogs as unknown as T;
     }
@@ -279,8 +268,166 @@ export async function handleMockApi<T>(path: string, init: RequestInit = {}): Pr
     return undefined as unknown as T;
   }
 
+  if (cleanPath.startsWith("/api/experiments/")) {
+    const participants = readList(experimentKeys.participants);
+    const cues = readList(experimentKeys.cues);
+    const trials = readList(experimentKeys.trials);
+    const preregistrations = readList(experimentKeys.preregistrations);
+    if (cleanPath === "/api/experiments/participants") {
+      if (method === "GET") return participants as unknown as T;
+      if (method === "POST") {
+        const participant = { ...body, id: `participant_${crypto.randomUUID()}`, created_at: new Date().toISOString() };
+        writeList(experimentKeys.participants, [participant, ...participants]);
+        return participant as unknown as T;
+      }
+    }
+    if (cleanPath === "/api/experiments/cues") {
+      if (method === "GET") return cues as unknown as T;
+      if (method === "POST") {
+        const cue = {
+          ...body,
+          id: `cue_${crypto.randomUUID()}`,
+          sha256: "",
+          cue_version: 1,
+          is_active: true,
+          created_at: new Date().toISOString(),
+        };
+        writeList(experimentKeys.cues, [cue, ...cues]);
+        return cue as unknown as T;
+      }
+    }
+    if (cleanPath === "/api/experiments/trials") {
+      if (method === "GET") return trials as unknown as T;
+      if (method === "POST") {
+        const trial = {
+          ...body,
+          id: `trial_${crypto.randomUUID()}`,
+          trial_order: body.trial_order_in_session,
+          is_valid: Boolean(body.is_valid),
+          created_at: new Date().toISOString(),
+        };
+        writeList(experimentKeys.trials, [trial, ...trials]);
+        return trial as unknown as T;
+      }
+    }
+    if (cleanPath === "/api/experiments/metrics" && method === "GET") {
+      const valid = trials.filter((trial) => trial.is_valid);
+      const target = valid.filter((trial) => String(trial.experimental_condition).includes("target"));
+      const control = valid.filter((trial) => String(trial.experimental_condition).includes("control"));
+      const count = (rows: any[], outcome: string) => rows.filter((trial) => trial.outcome_category === outcome).length;
+      const rate = (rows: any[], outcome: string) => rows.length ? count(rows, outcome) / rows.length : null;
+      const quantile = (rows: any[], key: string, fraction: number) => {
+        const values = rows.map((row) => Number(row[key])).filter(Number.isFinite).sort((a, b) => a - b);
+        return values.length ? values[Math.min(values.length - 1, Math.floor((values.length - 1) * fraction))] : null;
+      };
+      const sessions = new Map<string, any[]>();
+      valid.forEach((trial) => {
+        const list = sessions.get(trial.session_id) || [];
+        list.push(trial);
+        sessions.set(trial.session_id, list);
+      });
+      return {
+        status: valid.length ? "local_observations" : "insufficient_data",
+        sample_size_assessment: {
+          total_trials_recorded: trials.length,
+          valid_evaluated_trials: valid.length,
+          excluded_confounded_trials: trials.length - valid.length,
+          exclusion_rate: trials.length ? (trials.length - valid.length) / trials.length : 0,
+          distinct_participants_evaluated: new Set(valid.map((trial) => trial.participant_id)).size,
+          pilot_minimum_met: false,
+        },
+        target_cue_metrics: {
+          target_presentations: target.length,
+          correct_action_rate: rate(target, "correct_target_action"),
+          attention_only_rate: rate(target, "attention_only"),
+          incorrect_action_rate: rate(target, "incorrect_action"),
+          no_response_rate: rate(target, "no_observable_response"),
+          latency_to_orient: { median_ms: quantile(target, "latency_to_orient_ms", 0.5), q25_ms: quantile(target, "latency_to_orient_ms", 0.25), q75_ms: quantile(target, "latency_to_orient_ms", 0.75) },
+          latency_to_action: { median_ms: quantile(target, "latency_to_action_ms", 0.5), q25_ms: quantile(target, "latency_to_action_ms", 0.25), q75_ms: quantile(target, "latency_to_action_ms", 0.75) },
+        },
+        discrimination_and_controls: {
+          acoustic_discrimination_ratio: target.length && control.length ? (rate(target, "correct_target_action") || 0) - (rate(control, "correct_target_action") || 0) : null,
+          target_response_rate: rate(target, "correct_target_action"),
+          control_response_rate: rate(control, "correct_target_action"),
+          control_breakdown: {},
+        },
+        learning_and_habituation: {
+          session_learning_trajectory: [...sessions.entries()].map(([session_id, rows]) => ({
+            session_id,
+            correct_action_rate: rate(rows, "correct_target_action"),
+            correct_actions: count(rows, "correct_target_action"),
+            target_trials: rows.length,
+            date: rows[0]?.created_at || "",
+          })),
+          mean_habituation_index: null,
+          habituation_interpretation: "Not estimated from the available local trial records.",
+        },
+        animal_welfare_and_safety: {
+          volume_cap_strictly_enforced: trials.every((trial) => Number(trial.measured_spl_dba) <= 75),
+          max_volume_cap_dba: 75,
+          welfare_aborts_count: trials.filter((trial) => trial.abort_triggered).length,
+          welfare_abort_rate: trials.length ? trials.filter((trial) => trial.abort_triggered).length / trials.length : null,
+          freezing_episodes_count: trials.filter((trial) => trial.freezing_observed).length,
+          freezing_rate: trials.length ? trials.filter((trial) => trial.freezing_observed).length / trials.length : null,
+          safety_assessment: trials.length ? "Calculated from locally stored trial entries." : "No trials recorded yet.",
+        },
+      } as unknown as T;
+    }
+    if (cleanPath === "/api/experiments/schedules" && method === "POST") {
+      const participant = participants.find((entry) => entry.id === body.participant_id);
+      const cue = cues.find((entry) => entry.id === body.cue_id);
+      const total = Math.max(1, Math.min(100, Number(body.total_trials) || 1));
+      const conditions = Array.from({ length: total }, (_, index) =>
+        ["target_engine_b_cue", "control_silence", "control_familiar_command", "control_unfamiliar_cue"][index % 4]
+      );
+      let state = Number(body.randomization_seed) >>> 0;
+      for (let index = conditions.length - 1; index > 0; index--) {
+        state = (1664525 * state + 1013904223) >>> 0;
+        const swap = state % (index + 1);
+        [conditions[index], conditions[swap]] = [conditions[swap], conditions[index]];
+      }
+      const schedule = {
+        id: `schedule_${crypto.randomUUID()}`,
+        participant_pseudonym: participant?.pseudonym || "unassigned",
+        cue_label: cue?.cue_label || "unassigned",
+        session_number: body.session_number,
+        randomization_seed: body.randomization_seed,
+        planned_conditions: conditions,
+        total_trials: total,
+      };
+      writeList(experimentKeys.schedules, [schedule, ...readList(experimentKeys.schedules)]);
+      return schedule as unknown as T;
+    }
+    const reviewMatch = cleanPath.match(/^\/api\/experiments\/trials\/([^/]+)\/reviews$/);
+    if (reviewMatch && method === "POST") {
+      const index = trials.findIndex((trial) => trial.id === reviewMatch[1]);
+      if (index < 0) throw new Error("The selected local trial could not be found.");
+      trials[index] = { ...trials[index], review: { ...body, created_at: new Date().toISOString() } };
+      writeList(experimentKeys.trials, trials);
+      return trials[index].review as unknown as T;
+    }
+    if (cleanPath === "/api/experiments/preregistrations") {
+      if (method === "GET") return preregistrations as unknown as T;
+      if (method === "POST") {
+        const entry = { ...body, id: `prereg_${crypto.randomUUID()}`, created_at: new Date().toISOString() };
+        writeList(experimentKeys.preregistrations, [entry, ...preregistrations]);
+        return entry as unknown as T;
+      }
+    }
+    if (cleanPath === "/api/experiments/export") {
+      return {
+        participants,
+        cues,
+        trials,
+        schedules: readList(experimentKeys.schedules),
+        preregistrations,
+      } as unknown as T;
+    }
+    throw new Error(`Unsupported local experiment operation: ${method} ${cleanPath}`);
+  }
+
   // 6. RECORDINGS (Engine A Analysis)
-  const recKey = `${KEY_RECS}_${currentUser?.id || "demo"}`;
+  const recKey = `${KEY_RECS}_demo`;
   if (cleanPath === "/api/recordings" && method === "GET") {
     let recs: any[] = [];
     try {
@@ -292,83 +439,62 @@ export async function handleMockApi<T>(path: string, init: RequestInit = {}): Pr
   }
 
   if (cleanPath === "/api/recordings/analyze" && method === "POST") {
-    const recId = "rec_" + Math.random().toString(36).slice(2, 10);
-    const categories = ["BARK", "GROWL", "WHINE", "HOWL", "YIP", "PANT"];
-    const chosenCat = categories[Math.floor(Math.random() * categories.length)];
-    const conf = 0.82 + Math.random() * 0.14;
+    const form = init.body instanceof FormData ? init.body : null;
+    const audio = form?.get("file");
+    if (!(audio instanceof Blob) || audio.size === 0) {
+      throw new Error("Choose a non-empty audio recording to save on this device.");
+    }
 
+    const recId = "rec_" + Math.random().toString(36).slice(2, 10);
+    await saveLocalRecording(recId, audio);
+    const dogId = String(form?.get("dog_id") || "") || null;
+    let dogProfile: Dog | null = null;
+    if (dogId) {
+      const dogs: Dog[] = JSON.parse(localStorage.getItem(dogKey) || "[]");
+      dogProfile = dogs.find((dog) => dog.id === dogId) || null;
+    }
     const analysis = {
       id: "an_" + Math.random().toString(36).slice(2, 10),
       recording_id: recId,
-      dog_id: null,
-      model_version: "2.1.0-rf",
-      behavior_model_version: "1.4.0",
-      vocalization: chosenCat,
-      confidence: Math.round(conf * 100) / 100,
-      abstained: false,
-      probabilities: {
-        [chosenCat]: Math.round(conf * 100) / 100,
-        BARK: chosenCat === "BARK" ? conf : 0.08,
-        GROWL: chosenCat === "GROWL" ? conf : 0.04,
-        WHINE: chosenCat === "WHINE" ? conf : 0.03,
-      },
-      alternatives: [
-        { vocalization: "BARK", probability: 0.12 },
-        { vocalization: "GROWL", probability: 0.05 },
-      ],
-      features: {
-        f0_hz: 242.5,
-        spectral_centroid_hz: 1840.2,
-        spectral_bandwidth_hz: 1120.4,
-        hnr_db: 15.6,
-        zero_crossing_rate: 0.084,
-        rms_energy: 0.21,
-        peak_amplitude: 0.78,
-      },
+      dog_id: dogId,
+      model_version: null,
+      behavior_model_version: null,
+      vocalization: "unknown",
+      confidence: null,
+      abstained: true,
+      probabilities: {},
+      features: {},
       behavior: {
-        estimated_context: "ALERT_OR_PLAYFUL",
-        confidence: 0.74,
-        withheld: false,
-        rationale: "Harmonic structure indicates non-distressed vocalization event with low entropy.",
+        context: null,
+        insufficient_evidence: true,
+        rationale: "This local-only workspace saves recordings but does not run the CanineSense classifier.",
+        valence_label: "undetermined",
+        arousal_label: "unavailable",
+        body_language_cues: ["Observe posture, ears, tail, gaze, and the surrounding situation."],
+        owner_guidance: "No behavioral interpretation is available in local-only mode. Avoid inferring intent from sound alone.",
+        veterinary_guidance: "Consult a veterinarian for sudden vocal changes, signs of pain, or breathing difficulty.",
+        profile_calibration: dogProfile ? { breed: dogProfile.breed || "Mixed Breed" } : {},
       },
       explanation: {
-        summary: `Acoustic features strongly align with canonical ${chosenCat.toLowerCase()} vocalization profile.`,
-        key_indicators: [
-          "Dominant fundamental frequency (F0) at 242.5 Hz aligns with medium-large canine baseline.",
-          "Harmonic-to-noise ratio (15.6 dB) indicates structured tonal voicing.",
-          "Moderate spectral centroid indicates energetic vocal tract excitation without high-stress squeal.",
-        ],
-        limitations: [
-          "Acoustic classification is probabilistic and reflects acoustic similarity, not cognitive intent.",
-          "Microphone placement and room reverberation affect spectral shape.",
-        ],
+        summary: "Recording saved locally. Classifier and acoustic feature extraction are unavailable in this local-only build.",
+        limitations: ["No vocalization class or behavioral inference was produced."],
       },
-      limitations: [
-        "Not veterinary medical advice.",
-        "Classification is experimental and does not replace behavioral evaluation.",
-      ],
     };
 
     const newRec = {
       id: recId,
-      dog_id: null,
-      original_filename: "vocalization_sample.wav",
-      duration_sec: 1.45,
-      sample_rate: 22050,
-      channels: 1,
-      sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      file_size: 64120,
-      quality_status: "good",
-      quality: { is_clipped: false, is_silent: false, clipping_ratio: 0.0, silence_ratio: 0.02 },
-      source: "upload",
+      dog_id: dogId,
+      dog_profile: dogProfile,
+      original_filename: "local-dog-vocalization",
+      duration_sec: null,
+      file_size: audio.size,
+      quality_status: "not_assessed",
+      source: String(form?.get("source") || "upload"),
       created_at: new Date().toISOString(),
       has_analysis: true,
       media_urls: {
         processed: `/api/recordings/${recId}/media/processed`,
         original: `/api/recordings/${recId}/media/original`,
-        waveform: `/api/recordings/${recId}/media/waveform`,
-        spectrogram: `/api/recordings/${recId}/media/spectrogram`,
-        spectrogram_data: `/api/recordings/${recId}/spectrogram-data`,
       },
       analysis,
     };
@@ -384,33 +510,8 @@ export async function handleMockApi<T>(path: string, init: RequestInit = {}): Pr
     return newRec as unknown as T;
   }
 
-  // 7. SPECTROGRAM DATA
-  if (cleanPath.includes("/spectrogram-data")) {
-    const times = Array.from({ length: 60 }, (_, i) => Math.round(i * 0.025 * 100) / 100);
-    const frequencies = Array.from({ length: 40 }, (_, i) => Math.round(i * 120));
-    const matrix = Array.from({ length: 40 }, (_, row) =>
-      Array.from({ length: 60 }, () => Math.round((-40 - Math.random() * 30 + (row < 8 ? 25 : 0)) * 10) / 10)
-    );
-    const f0_contour = times.map((t) => 230 + Math.sin(t * 10) * 20);
-
-    return {
-      times,
-      frequencies,
-      matrix,
-      f0_contour,
-      metrics: {
-        f0_hz: 242.5,
-        spectral_centroid_hz: 1840.2,
-        hnr_db: 15.6,
-        is_near_silent: false,
-        is_clipped: false,
-        clipping_ratio: 0.0,
-      },
-    } as unknown as T;
-  }
-
   // 8. COMMUNICATE (Engine B)
-  const commKey = `${KEY_COMM}_${currentUser?.id || "demo"}`;
+  const commKey = `${KEY_COMM}_demo`;
   if (cleanPath === "/api/communicate") {
     if (method === "GET") {
       let items: any[] = [];
@@ -479,7 +580,7 @@ export async function handleMockApi<T>(path: string, init: RequestInit = {}): Pr
       },
       generated: {
         id: genId,
-        source_text: body.text || "Hello",
+        source_text: "Experimental synthetic audio",
         vocalization_target: cat,
         generation_method: body.generation_method || "experimental_dsp",
         output_classification: "Experimental Synthetic DSP Preview",
@@ -508,7 +609,7 @@ export async function handleMockApi<T>(path: string, init: RequestInit = {}): Pr
         },
         disclaimer: "Experimental Synthetic DSP Output (Offline Preview): Not a real dog recording and does not prove canine comprehension.",
       },
-      intent_text: body.text || "Hello",
+      intent_text: "Experimental synthetic audio",
       vocalization_target: cat,
       generation_method: body.generation_method || "experimental_dsp",
       duration_sec: synthOut.durationSec,
@@ -615,67 +716,45 @@ export async function handleMockApi<T>(path: string, init: RequestInit = {}): Pr
       comm = [];
     }
     const recent = recs.slice(0, 8).map((r) => ({
-      analysis_id: r.id || "demo_an_01",
-      recording_id: r.id || "demo_rec_01",
-      vocalization: r.analysis?.vocalization || "bark",
-      confidence: r.analysis?.confidence || 0.88,
-      abstained: false,
-      filename: r.filename || "demo_audio_sample.wav",
-      created_at: r.created_at || new Date().toISOString(),
+      analysis_id: r.analysis?.id || null,
+      recording_id: r.id,
+      vocalization: r.analysis?.vocalization || "unknown",
+      confidence: r.analysis?.confidence ?? null,
+      abstained: Boolean(r.analysis?.abstained),
+      filename: r.original_filename || "Local recording",
+      created_at: r.created_at || null,
     }));
+    const distribution = recs.reduce((counts: Record<string, number>, recording) => {
+      const label = String(recording.analysis?.vocalization || "unknown").toUpperCase();
+      counts[label] = (counts[label] || 0) + 1;
+      return counts;
+    }, {});
 
     return {
-      recordings: recs.length || 8,
-      dogs: dogs.length || 1,
-      generated: comm.length || 3,
-      analyses: recs.length || 8,
-      abstentions: 0,
-      vocalization_counts: {
-        bark: 4,
-        growl: 2,
-        whine: 1,
-        pant: 1,
-      },
-      most_frequent_vocalization: "bark",
+      recordings: recs.length,
+      dogs: dogs.length,
+      generated: comm.length,
+      analyses: recs.filter((recording) => recording.analysis).length,
+      abstentions: recs.filter((recording) => recording.analysis?.abstained).length,
+      vocalization_counts: distribution,
+      most_frequent_vocalization: Object.entries(distribution).sort((a, b) => b[1] - a[1])[0]?.[0] || null,
       recent,
-      total_recordings: recs.length || 8,
-      total_dogs: dogs.length || 1,
-      vocalization_distribution: {
-        BARK: 4,
-        GROWL: 2,
-        WHINE: 1,
-        PANT: 1,
-      },
-      model_version: "2.1.0-rf",
-      behavior_model_version: "1.4.0",
-      synth_model_version: "2.0.0",
+      total_recordings: recs.length,
+      total_dogs: dogs.length,
+      vocalization_distribution: distribution,
+      model_version: null,
+      behavior_model_version: null,
+      synth_model_version: null,
     } as unknown as T;
   }
 
-  // 11. ACCOUNT EXPORT
-  if (cleanPath === "/api/account/export") {
-    const dogs = JSON.parse(localStorage.getItem(dogKey) || "[]");
-    const recs = JSON.parse(localStorage.getItem(recKey) || "[]");
-    const comm = JSON.parse(localStorage.getItem(commKey) || "[]");
-    return {
-      export_version: "1.0",
-      user: currentUser,
-      dogs,
-      recordings: recs,
-      generated_audio: comm,
-      exported_at: new Date().toISOString(),
-    } as unknown as T;
+  const recordingMatch = cleanPath.match(/^\/api\/recordings\/([^/]+)$/);
+  if (recordingMatch && method === "DELETE") {
+    const recs: any[] = JSON.parse(localStorage.getItem(recKey) || "[]");
+    await deleteLocalRecording(recordingMatch[1]);
+    localStorage.setItem(recKey, JSON.stringify(recs.filter((record) => record.id !== recordingMatch[1])));
+    return undefined as unknown as T;
   }
 
-  // 12. ACCOUNT DELETION
-  if (cleanPath === "/api/account" && method === "DELETE") {
-    localStorage.removeItem(dogKey);
-    localStorage.removeItem(recKey);
-    localStorage.removeItem(commKey);
-    clearSession();
-    return { status: "deleted" } as unknown as T;
-  }
-
-  // Fallback generic response
-  return {} as unknown as T;
+  throw new Error(`This feature is not available in the local-only workspace: ${method} ${cleanPath}`);
 }

@@ -54,7 +54,8 @@ class HeuristicModel:
         if sup is None:
             return base
         try:
-            vec = feature_vector(features).reshape(1, -1)
+            schema_version = sup.get("feature_schema_version", "v3_307d_yamnet")
+            vec = feature_vector(features, schema_version=schema_version).reshape(1, -1)
             expected_dim = sup.get("feature_dim")
             if expected_dim and vec.shape[1] != expected_dim:
                 return base

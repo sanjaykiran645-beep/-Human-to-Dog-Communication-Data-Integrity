@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, getBackendUrl, getToken } from "../api";
+import { api } from "../api";
 import type { BehaviouralTrial, ExperimentalCue, ExperimentalMetrics, StudyParticipant, TrialSchedule } from "../api";
 
 export default function ValidationLab() {
@@ -13,11 +13,7 @@ export default function ValidationLab() {
   const [cues, setCues] = useState<ExperimentalCue[]>([]);
   const [trials, setTrials] = useState<BehaviouralTrial[]>([]);
   const [metrics, setMetrics] = useState<ExperimentalMetrics | null>(null);
-  const [invitations, setInvitations] = useState<{ incoming: any[]; outgoing: any[] }>({ incoming: [], outgoing: [] });
-  const [assignedTrials, setAssignedTrials] = useState<any[]>([]);
   const [preregistrations, setPreregistrations] = useState<any[]>([]);
-  const [inviteTrialId, setInviteTrialId] = useState<string | null>(null);
-  const [inviteEmail, setInviteEmail] = useState("");
   const [preTitle, setPreTitle] = useState("");
   const [preHypothesis, setPreHypothesis] = useState("");
   const [preTarget, setPreTarget] = useState("");
@@ -68,31 +64,25 @@ export default function ValidationLab() {
 
   // Review state
   const [reviewTrialId, setReviewTrialId] = useState<string | null>(null);
-  const [reviewerName, setReviewerName] = useState("Dr. Ethologist");
+  const [reviewerName, setReviewerName] = useState("reviewer-01");
   const [reviewOutcome, setReviewOutcome] = useState("correct_target_action");
   const [reviewNotes, setReviewNotes] = useState("");
-
-  const backendUrl = getBackendUrl() || "";
 
   async function loadAll() {
     setLoading(true);
     setErr(null);
     try {
-      const [pRes, cRes, tRes, mRes, invRes, asgRes, preRes] = await Promise.all([
+      const [pRes, cRes, tRes, mRes, preRes] = await Promise.all([
         api<StudyParticipant[]>("/api/experiments/participants"),
         api<ExperimentalCue[]>("/api/experiments/cues"),
         api<BehaviouralTrial[]>("/api/experiments/trials"),
         api<ExperimentalMetrics>("/api/experiments/metrics"),
-        api<{ incoming: any[]; outgoing: any[] }>("/api/experiments/invitations"),
-        api<any[]>("/api/experiments/assigned-trials"),
         api<any[]>("/api/experiments/preregistrations"),
       ]);
       setParticipants(pRes || []);
       setCues(cRes || []);
       setTrials(tRes || []);
       setMetrics(mRes);
-      setInvitations(invRes || { incoming: [], outgoing: [] });
-      setAssignedTrials(asgRes || []);
       setPreregistrations(preRes || []);
       setSelectedParticipantId((prev) => prev || pRes?.[0]?.id || "");
       setSelectedCueId((prev) => prev || cRes?.[0]?.id || "");
@@ -107,13 +97,11 @@ export default function ValidationLab() {
     let cancelled = false;
     (async () => {
       try {
-        const [pRes, cRes, tRes, mRes, invRes, asgRes, preRes] = await Promise.all([
+        const [pRes, cRes, tRes, mRes, preRes] = await Promise.all([
           api<StudyParticipant[]>("/api/experiments/participants"),
           api<ExperimentalCue[]>("/api/experiments/cues"),
           api<BehaviouralTrial[]>("/api/experiments/trials"),
           api<ExperimentalMetrics>("/api/experiments/metrics"),
-          api<{ incoming: any[]; outgoing: any[] }>("/api/experiments/invitations"),
-          api<any[]>("/api/experiments/assigned-trials"),
           api<any[]>("/api/experiments/preregistrations"),
         ]);
         if (cancelled) return;
@@ -121,8 +109,6 @@ export default function ValidationLab() {
         setCues(cRes || []);
         setTrials(tRes || []);
         setMetrics(mRes);
-        setInvitations(invRes || { incoming: [], outgoing: [] });
-        setAssignedTrials(asgRes || []);
         setPreregistrations(preRes || []);
         setSelectedParticipantId((prev) => prev || pRes?.[0]?.id || "");
         setSelectedCueId((prev) => prev || cRes?.[0]?.id || "");
@@ -191,7 +177,7 @@ export default function ValidationLab() {
           synthesis_method: "method_d_parametric_glottal",
         }),
       });
-      setSuccessMsg(`Experimental cue '${cueLabel}' registered with verifiable SHA-256.`);
+      setSuccessMsg(`Experimental cue '${cueLabel}' saved locally.`);
       await loadAll();
     } catch (err: any) {
       setErr(err.message || "Cue registration failed");
@@ -215,7 +201,7 @@ export default function ValidationLab() {
         }),
       });
       setActiveSchedule(res);
-      setSuccessMsg(`Generated Latin square counterbalanced schedule (Seed: ${randomSeed}).`);
+      setSuccessMsg(`Generated locally randomized schedule (Seed: ${randomSeed}).`);
     } catch (err: any) {
       setErr(err.message || "Failed to generate schedule");
     }
@@ -280,60 +266,16 @@ export default function ValidationLab() {
         method: "POST",
         body: JSON.stringify({
           reviewer_name: reviewerName,
-          is_blind_to_condition: true,
+          is_blind_to_condition: false,
           scored_outcome_category: reviewOutcome,
           review_notes: reviewNotes,
         }),
       });
-      setSuccessMsg("Independent blind video review recorded.");
+      setSuccessMsg("Independent observation review saved locally.");
       setReviewTrialId(null);
       await loadAll();
     } catch (err: any) {
       setErr(err.message || "Review submission failed");
-    }
-  }
-
-  async function handleInviteReviewer(e: React.FormEvent) {
-    e.preventDefault();
-    if (!inviteTrialId || !inviteEmail.trim()) return;
-    setErr(null);
-    setSuccessMsg(null);
-    try {
-      await api(`/api/experiments/trials/${inviteTrialId}/invitations`, {
-        method: "POST",
-        body: JSON.stringify({ reviewer_email: inviteEmail.trim(), permission_scope: "blind_video_review", is_blind: true }),
-      });
-      setSuccessMsg(`Blind reviewer invitation sent to ${inviteEmail.trim()}.`);
-      setInviteTrialId(null);
-      setInviteEmail("");
-      await loadAll();
-    } catch (err: any) {
-      setErr(err.message || "Failed to send reviewer invitation");
-    }
-  }
-
-  async function handleRespondInvitation(invId: string, decision: "accept" | "reject") {
-    setErr(null);
-    try {
-      await api(`/api/experiments/invitations/${invId}/respond`, {
-        method: "POST",
-        body: JSON.stringify({ decision }),
-      });
-      setSuccessMsg(`Invitation ${decision}ed.`);
-      await loadAll();
-    } catch (err: any) {
-      setErr(err.message || "Could not update invitation");
-    }
-  }
-
-  async function handleRevokeInvitation(invId: string) {
-    setErr(null);
-    try {
-      await api(`/api/experiments/invitations/${invId}/revoke`, { method: "POST" });
-      setSuccessMsg("Reviewer invitation revoked.");
-      await loadAll();
-    } catch (err: any) {
-      setErr(err.message || "Could not revoke invitation");
     }
   }
 
@@ -361,23 +303,37 @@ export default function ValidationLab() {
     }
   }
 
-  function triggerExport(format: "json" | "csv") {
-    const token = getToken();
-    const url = `${backendUrl}/api/experiments/export?format=${format}`;
-    const a = document.createElement("a");
-    a.href = url;
-    // fetch with auth to download blob
-    fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
-      .then((res) => res.blob())
-      .then((blob) => {
-        const u = window.URL.createObjectURL(blob);
-        a.href = u;
-        a.download = `caninesense_pseudonymous_export.${format}`;
-        a.click();
-        window.URL.revokeObjectURL(u);
-      })
-      .catch((e) => setErr(e.message || "Export download failed"));
+  async function triggerExport(format: "json" | "csv") {
+    try {
+      const data = await api<any>("/api/experiments/export");
+      const content = format === "json" ? JSON.stringify(data, null, 2) : [
+        ["trial_id", "session_id", "trial_order", "condition", "outcome", "valid"],
+        ...(data.trials || []).map((trial: any) => [
+          trial.id,
+          trial.session_id,
+          trial.trial_order,
+          trial.experimental_condition,
+          trial.outcome_category,
+          trial.is_valid,
+        ]),
+      ].map((row: unknown[]) => row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([content], { type: format === "json" ? "application/json" : "text/csv" });
+      const url = window.URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `caninesense_experimental_log.${format}`;
+      anchor.click();
+      window.URL.revokeObjectURL(url);
+    } catch (e: any) {
+      setErr(e.message || "Export failed");
+    }
   }
+
+  const hasTargetObservations = Number(metrics?.target_cue_metrics?.target_presentations || 0) > 0;
+  const targetActionRate = metrics?.target_cue_metrics?.correct_action_rate;
+  const attentionRate = metrics?.target_cue_metrics?.attention_only_rate;
+  const discriminationRatio = metrics?.discrimination_and_controls?.acoustic_discrimination_ratio;
+  const hasTrialData = Number(metrics?.sample_size_assessment?.total_trials_recorded || 0) > 0;
 
   return (
     <div className="stack-lg" style={{ maxWidth: 1040, margin: "0 auto", paddingBottom: 60 }}>
@@ -452,7 +408,7 @@ export default function ValidationLab() {
           {[
             { id: "metrics", label: "Scientific Telemetry & Metrics" },
             { id: "trials", label: "Trial Logger & Controls" },
-            { id: "reviews", label: `Blind Reviewer Queue (${assignedTrials.length})` },
+            { id: "reviews", label: `Independent Review Log (${trials.length})` },
             { id: "schedule", label: "Counterbalanced Schedules" },
             { id: "cues", label: "Cue & Action Taxonomy" },
             { id: "participants", label: "Study Participants & Consent" },
@@ -481,17 +437,17 @@ export default function ValidationLab() {
             <div className="card stack" style={{ padding: 22, borderRadius: 16 }}>
               <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "#64748b" }}>Target Intention Congruence</div>
               <div style={{ fontSize: 32, fontWeight: 800, color: "#0f172a" }}>
-                {`${(((metrics?.target_cue_metrics?.correct_action_rate) ?? 0) * 100).toFixed(1)}%`}
+                {targetActionRate == null ? "—" : `${(targetActionRate * 100).toFixed(1)}%`}
               </div>
               <div style={{ fontSize: 12, color: "#64748b" }}>
-                Target threshold: &ge; 75% for verified communication
+                Exploratory local observations only; this is not evidence of verified communication.
               </div>
             </div>
 
             <div className="card stack" style={{ padding: 22, borderRadius: 16 }}>
               <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "#64748b" }}>Acoustic Discrimination Ratio</div>
               <div style={{ fontSize: 32, fontWeight: 800, color: ((metrics?.discrimination_and_controls?.acoustic_discrimination_ratio) ?? 0) > 0.5 ? "#059669" : "#d97706" }}>
-                {((metrics?.discrimination_and_controls?.acoustic_discrimination_ratio) ?? 0).toFixed(2)}
+                {discriminationRatio == null ? "—" : discriminationRatio.toFixed(2)}
               </div>
               <div style={{ fontSize: 12, color: "#64748b" }}>
                 Range: [-1.0, 1.0] (Target vs C1–C4 Control Sounds)
@@ -501,7 +457,7 @@ export default function ValidationLab() {
             <div className="card stack" style={{ padding: 22, borderRadius: 16 }}>
               <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "#64748b" }}>Attention-Only Rate</div>
               <div style={{ fontSize: 32, fontWeight: 800, color: "#2563eb" }}>
-                {`${(((metrics?.target_cue_metrics?.attention_only_rate) ?? 0) * 100).toFixed(1)}%`}
+                {attentionRate == null ? "—" : `${(attentionRate * 100).toFixed(1)}%`}
               </div>
               <div style={{ fontSize: 12, color: "#64748b" }}>
                 Head turn / orient without action (Not comprehension)
@@ -528,8 +484,8 @@ export default function ValidationLab() {
                     <td style={{ padding: "10px 12px", fontWeight: 700, color: "#059669" }}>Target Engine B Cue</td>
                     <td style={{ padding: "10px 12px" }}>Canine-Inspired Prosody</td>
                     <td style={{ padding: "10px 12px" }}>{metrics?.target_cue_metrics?.target_presentations ?? 0}</td>
-                    <td style={{ padding: "10px 12px" }}>{`${(((metrics?.target_cue_metrics?.correct_action_rate) ?? 0) * 100).toFixed(1)}% (Target Action)`}</td>
-                    <td style={{ padding: "10px 12px" }}>{`${((((metrics?.target_cue_metrics?.correct_action_rate) ?? 0) + ((metrics?.target_cue_metrics?.attention_only_rate) ?? 0)) * 100).toFixed(1)}%`}</td>
+                    <td style={{ padding: "10px 12px" }}>{targetActionRate == null ? "—" : `${(targetActionRate * 100).toFixed(1)}% (Target Action)`}</td>
+                    <td style={{ padding: "10px 12px" }}>{!hasTargetObservations || attentionRate == null || targetActionRate == null ? "—" : `${((targetActionRate + attentionRate) * 100).toFixed(1)}%`}</td>
                   </tr>
                   {metrics?.discrimination_and_controls?.control_breakdown &&
                     Object.entries(metrics.discrimination_and_controls.control_breakdown).map(([k, v]: [string, any]) => (
@@ -553,12 +509,12 @@ export default function ValidationLab() {
             <h3 style={{ margin: "0 0 8px 0", fontSize: 17 }}>Veterinary Welfare & Ethical Compliance</h3>
             <div className="row" style={{ gap: 20, flexWrap: "wrap", fontSize: 13.5 }}>
               <div>
-                <strong>Welfare Aborts:</strong> {metrics?.animal_welfare_and_safety?.welfare_aborts_count ?? 0} (
-                {`${(((metrics?.animal_welfare_and_safety?.welfare_abort_rate) ?? 0) * 100).toFixed(1)}%`})
+                <strong>Welfare Aborts:</strong>                 {metrics?.animal_welfare_and_safety?.welfare_aborts_count ?? 0} (
+                {hasTrialData && metrics?.animal_welfare_and_safety?.welfare_abort_rate != null ? `${(metrics.animal_welfare_and_safety.welfare_abort_rate * 100).toFixed(1)}%` : "—"})
               </div>
               <div>
-                <strong>Freezing / Tonic Immobility:</strong> {metrics?.animal_welfare_and_safety?.freezing_episodes_count ?? 0} (
-                {`${(((metrics?.animal_welfare_and_safety?.freezing_rate) ?? 0) * 100).toFixed(1)}%`})
+                <strong>Freezing / Tonic Immobility:</strong>                 {metrics?.animal_welfare_and_safety?.freezing_episodes_count ?? 0} (
+                {hasTrialData && metrics?.animal_welfare_and_safety?.freezing_rate != null ? `${(metrics.animal_welfare_and_safety.freezing_rate * 100).toFixed(1)}%` : "—"})
               </div>
               <div>
                 <strong>Volume Safety:</strong> Max Cap &le; 75.0 dBA SPL (Active)
@@ -795,7 +751,7 @@ export default function ValidationLab() {
                     <th style={{ padding: 8 }}>Orient ms</th>
                     <th style={{ padding: 8 }}>Action ms</th>
                     <th style={{ padding: 8 }}>SPL dBA</th>
-                    <th style={{ padding: 8 }}>Actions</th>
+                    <th style={{ padding: 8 }}>Review</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -815,9 +771,9 @@ export default function ValidationLab() {
                           type="button"
                           className="btn"
                           style={{ padding: "3px 8px", fontSize: 11 }}
-                          onClick={() => setInviteTrialId(t.id)}
+                          onClick={() => setReviewTrialId(t.id)}
                         >
-                          Invite Reviewer
+                          Score Trial
                         </button>
                       </td>
                     </tr>
@@ -827,82 +783,28 @@ export default function ValidationLab() {
             </div>
           </div>
 
-          {inviteTrialId && (
-            <div className="card stack" style={{ padding: 22, borderRadius: 16, border: "2px solid #0284c7", background: "#f8fafc" }}>
-              <h3 style={{ margin: 0, fontSize: 16 }}>Assign Independent Blind Reviewer</h3>
-              <form onSubmit={handleInviteReviewer} className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-                <input
-                  type="email"
-                  required
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="Secondary reviewer account email..."
-                  style={{ flex: 1, minWidth: 200, padding: 8, borderRadius: 8 }}
-                />
-                <button type="submit" className="btn-primary">Send Blind Invitation</button>
-                <button type="button" className="btn" onClick={() => setInviteTrialId(null)}>Cancel</button>
-              </form>
-            </div>
-          )}
         </div>
       )}
 
-      {/* TAB: Reviewer Invitations & Blind Assigned Trials */}
+      {/* TAB: Local independent review log */}
       {tab === "reviews" && (
         <div className="stack">
           <div className="card stack" style={{ padding: 24, borderRadius: 16 }}>
-            <h3 style={{ margin: "0 0 8px 0", fontSize: 17 }}>Incoming Reviewer Invitations ({invitations.incoming.length})</h3>
-            {invitations.incoming.length === 0 ? (
-              <p className="muted" style={{ fontSize: 13 }}>No incoming blind review invitations.</p>
+            <h3 style={{ margin: "0 0 8px 0", fontSize: 17 }}>Experimental trials ({trials.length})</h3>
+            {trials.length === 0 ? (
+              <p className="muted" style={{ fontSize: 13 }}>No trials have been logged on this device.</p>
             ) : (
               <div className="stack" style={{ gap: 8 }}>
-                {invitations.incoming.map((inv: any) => (
-                  <div key={inv.id} className="row" style={{ justifyContent: "space-between", padding: 12, borderRadius: 10, background: "rgba(0,0,0,0.03)", flexWrap: "wrap", gap: 8 }}>
+                {trials.map((trial: any) => (
+                  <div key={trial.id} className="row" style={{ justifyContent: "space-between", padding: 12, borderRadius: 10, background: "rgba(0,0,0,0.03)", flexWrap: "wrap", gap: 8 }}>
                     <div style={{ fontSize: 13 }}>
-                      <strong>Trial {String(inv.trial_id).slice(0, 8)}</strong> · Scope: {inv.permission_scope} · Status: <strong>{inv.status}</strong>
+                      <strong>Trial {String(trial.id).slice(0, 8)}</strong> · {trial.review ? `Scored by ${trial.review.reviewer_name}` : "Not yet scored"}
                     </div>
-                    {inv.status === "pending" && (
-                      <div className="row" style={{ gap: 8 }}>
-                        <button type="button" className="btn-primary btn-sm" onClick={() => handleRespondInvitation(inv.id, "accept")}>Accept</button>
-                        <button type="button" className="btn btn-sm" onClick={() => handleRespondInvitation(inv.id, "reject")}>Reject</button>
-                      </div>
-                    )}
+                    <button type="button" className="btn-primary btn-sm" onClick={() => setReviewTrialId(trial.id)}>Score locally</button>
                   </div>
                 ))}
               </div>
             )}
-          </div>
-
-          <div className="card stack" style={{ padding: 24, borderRadius: 16 }}>
-            <h3 style={{ margin: "0 0 8px 0", fontSize: 17 }}>Assigned Blind Trials ({assignedTrials.length})</h3>
-            {assignedTrials.length === 0 ? (
-              <p className="muted" style={{ fontSize: 13 }}>Accept a reviewer invitation above to score assigned trials blindly (condition &amp; primary observer score hidden).</p>
-            ) : (
-              <div className="stack" style={{ gap: 8 }}>
-                {assignedTrials.map((at: any) => (
-                  <div key={at.trial_id} className="row" style={{ justifyContent: "space-between", padding: 12, borderRadius: 10, background: "rgba(0,0,0,0.03)", flexWrap: "wrap", gap: 8 }}>
-                    <div style={{ fontSize: 13 }}>
-                      <strong>Trial {String(at.trial_id).slice(0, 8)}</strong> · Session {at.session_id} (#{at.trial_order}) · Pre-cue: {at.pre_cue_state}
-                    </div>
-                    <button type="button" className="btn-primary btn-sm" onClick={() => setReviewTrialId(at.trial_id)}>Score Blind</button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="card stack" style={{ padding: 24, borderRadius: 16 }}>
-            <h3 style={{ margin: "0 0 8px 0", fontSize: 17 }}>Outgoing Reviewer Invitations ({invitations.outgoing.length})</h3>
-            {invitations.outgoing.map((inv: any) => (
-              <div key={inv.id} className="row" style={{ justifyContent: "space-between", padding: 10, borderRadius: 10, background: "rgba(0,0,0,0.025)", flexWrap: "wrap", gap: 8 }}>
-                <div style={{ fontSize: 13 }}>
-                  {inv.reviewer_email} · Trial {String(inv.trial_id).slice(0, 8)} · Status: <strong>{inv.status}</strong>
-                </div>
-                {inv.status !== "revoked" && (
-                  <button type="button" className="btn btn-danger btn-sm" onClick={() => handleRevokeInvitation(inv.id)}>Revoke</button>
-                )}
-              </div>
-            ))}
           </div>
         </div>
       )}
@@ -910,14 +812,14 @@ export default function ValidationLab() {
       {/* Review Modal */}
       {reviewTrialId && (
         <div className="card stack" style={{ padding: 24, borderRadius: 16, border: "2px solid #0284c7", background: "#f8fafc" }}>
-          <h3 style={{ margin: 0, fontSize: 17 }}>Independent Blind Video Review</h3>
+          <h3 style={{ margin: 0, fontSize: 17 }}>Independent Observation Review</h3>
           <p className="muted" style={{ margin: "4px 0 12px 0", fontSize: 13 }}>
             Scoring trial {reviewTrialId.slice(0, 8)} independently from multi-angle video recording.
           </p>
           <form onSubmit={handleReviewSubmit} className="stack">
             <div className="grid-2" style={{ gap: 14 }}>
               <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Reviewer Identifier</label>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Reviewer pseudonym (do not enter a real name)</label>
                 <input
                   type="text"
                   value={reviewerName}
@@ -963,7 +865,7 @@ export default function ValidationLab() {
       {tab === "schedule" && (
         <div className="stack">
           <div className="card stack" style={{ padding: 26, borderRadius: 18 }}>
-            <h3 style={{ margin: "0 0 12px 0", fontSize: 18 }}>Generate Latin Square Counterbalanced Schedule</h3>
+            <h3 style={{ margin: "0 0 12px 0", fontSize: 18 }}>Generate Randomized Trial Schedule</h3>
             <form onSubmit={handleGenerateSchedule} className="stack">
               <div className="grid-3" style={{ gap: 14 }}>
                 <div>
@@ -1198,7 +1100,7 @@ export default function ValidationLab() {
             <form onSubmit={handleRegisterParticipant} className="stack">
               <div className="grid-3" style={{ gap: 14 }}>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Participant Pseudonym</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Dog study ID (pseudonym only)</label>
                   <input
                     type="text"
                     value={pseudonym}
@@ -1257,7 +1159,7 @@ export default function ValidationLab() {
               </div>
 
               <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Prior Training & Environmental Context</label>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Dog training context (optional; no people’s names)</label>
                 <textarea
                   value={trainingNotes}
                   onChange={(e) => setTrainingNotes(e.target.value)}

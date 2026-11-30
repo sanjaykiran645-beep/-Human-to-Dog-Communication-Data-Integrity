@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { api } from "../api";
 import type { Dog } from "../api";
+import { getDogPortrait } from "../utils/dogAvatars";
 
 const POPULAR_BREEDS = [
   "Golden Retriever",
@@ -71,7 +72,7 @@ export default function Dogs() {
       setBreed("");
       setAge("");
       setWeight("");
-      setSavedMsg("Dog profile saved locally on this device.");
+      setSavedMsg("Dog profile saved to this private workspace.");
       await load();
     } catch (e: any) {
       setErr(e.message);
@@ -95,7 +96,7 @@ export default function Dogs() {
         <div>
           <h2 style={{ margin: "0 0 6px 0", fontSize: 22 }}>Add Canine Profile</h2>
           <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-            Add optional identifying details for your dog. The profile is stored only in this browser and does not currently calibrate analysis.
+            Add optional dog details to this private workspace. Profiles do not imply individual model calibration.
           </p>
         </div>
 
@@ -205,24 +206,31 @@ export default function Dogs() {
                     borderLeft: isFemale ? "4px solid #db2777" : "4px solid #2563eb",
                   }}
                 >
-                  <div>
-                    <div className="row" style={{ gap: 8, alignItems: "center" }}>
-                      <span style={{ fontWeight: 700, fontSize: 16 }}>{d.name}</span>
-                      <span
-                        style={{
-                          fontSize: 11,
-                          padding: "2px 8px",
-                          borderRadius: 999,
-                          fontWeight: 700,
-                          background: isFemale ? "rgba(219, 39, 119, 0.12)" : "rgba(37, 99, 235, 0.12)",
-                          color: isFemale ? "#be185d" : "#1d4ed8",
-                        }}
-                      >
-                        {isFemale ? "FEMALE" : "MALE"}
-                      </span>
-                    </div>
-                    <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-                      {d.breed || "Mixed Breed"} {d.age_years ? `· ${d.age_years} yrs` : ""} {d.weight_kg ? `· ${d.weight_kg} kg` : ""}
+                  <div className="row" style={{ gap: 12, alignItems: "center", minWidth: 0, flex: "1 1 180px" }}>
+                    <img
+                      src={getDogPortrait(d.breed, d.id)}
+                      alt={d.name}
+                      className="pet-avatar-lg"
+                    />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="row" style={{ gap: 8, alignItems: "center" }}>
+                        <span style={{ fontWeight: 700, fontSize: 16 }}>{d.name}</span>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            padding: "2px 8px",
+                            borderRadius: 999,
+                            fontWeight: 700,
+                            background: isFemale ? "rgba(219, 39, 119, 0.14)" : "rgba(37, 99, 235, 0.14)",
+                            color: isFemale ? "#9d174d" : "#1e40af",
+                          }}
+                        >
+                          {isFemale ? "FEMALE" : "MALE"}
+                        </span>
+                      </div>
+                      <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+                        {d.breed || "Mixed Breed"} {d.age_years ? `· ${d.age_years} yrs` : ""} {d.weight_kg ? `· ${d.weight_kg} kg` : ""}
+                      </div>
                     </div>
                   </div>
                   <button className="btn btn-danger btn-sm" onClick={() => remove(d.id)}>Delete</button>

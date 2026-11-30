@@ -18,11 +18,11 @@ const links = [
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "/app": {
     title: "Acoustic Lab Overview",
-    subtitle: "Dog profiles and recordings saved in this browser on this device",
+    subtitle: "Profiles and recordings isolated to this workspace key",
   },
   "/app/analyze": {
-    title: "Local Audio Recorder",
-    subtitle: "Save dog recordings in this browser; classification is unavailable locally",
+    title: "Audio Recorder & Analyzer",
+    subtitle: "Record, upload, and review experimental acoustic analysis",
   },
   "/app/communicate": {
     title: "Experimental Sound Lab",
@@ -30,15 +30,15 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   },
   "/app/experiments": {
     title: "Engine B · Behavioural Validation Lab",
-    subtitle: "Experimental observations saved locally on this device",
+    subtitle: "Experimental observations scoped to this workspace",
   },
   "/app/dogs": {
     title: "Canine Profiles",
-    subtitle: "Manage dog profiles stored locally on this device",
+    subtitle: "Manage dog profiles in this private workspace",
   },
   "/app/history": {
     title: "Recording Archive",
-    subtitle: "Review dog audio recordings stored in this browser",
+    subtitle: "Review recordings and analysis from this workspace",
   },
   "/app/analytics": {
     title: "Corpus Analytics & Model Card",
@@ -207,8 +207,8 @@ export default function Layout() {
             <button className="menu-btn" type="button" onClick={() => setOpen(true)} aria-label="Open menu">
               Menu
             </button>
-            <div>
-              <div className="app-header-crumb">CanineSense AI · {meta.subtitle}</div>
+            <div className="app-header-titles">
+              <div className="app-header-crumb">{meta.subtitle}</div>
               <div className="app-header-title">{meta.title}</div>
             </div>
           </div>
@@ -221,10 +221,10 @@ export default function Layout() {
               </svg>
               <input
                 type="search"
-                placeholder="Search recordings in archive…"
+                placeholder="Search vocalizations…"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
-                aria-label="Search recordings in archive"
+                aria-label="Search vocalizations and recordings"
               />
             </form>
 
@@ -255,8 +255,16 @@ export default function Layout() {
               </svg>
             </button>
 
-            <Link to="/app/settings" className="header-user-chip" title="App Preferences">
-              <span>Preferences</span>
+            <Link to="/app/settings" className="header-status-chip" title="Private workspace status and settings">
+              <span className="header-status-dot" aria-hidden="true" />
+              <span>Private</span>
+            </Link>
+
+            <Link to="/app/dogs" className="header-workspace-chip" title="Workspace dog profiles">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <path d="M4 11c2-5 6-6 8-6 2 0 3 1 5 1 2 0 3-2 3-2v6c0 5-3 9-8 9s-8-4-8-8z" />
+              </svg>
+              <span>My Dogs</span>
             </Link>
           </div>
         </header>
@@ -284,8 +292,8 @@ export default function Layout() {
                   Your dog-only bioacoustic lab is ready
                 </h2>
                 <p style={{ margin: 0, maxWidth: "56ch", fontSize: "0.93rem" }}>
-                  This build stores dog profiles, recordings, and experimental observations locally. It does not run
-                  the canine classifier or send your data to a backend.
+                  This workspace is isolated by a browser-generated X-Workspace-Key. No account, email, password, or
+                  bearer-token sign-in is required. Audio and profile requests are scoped to that key.
                 </p>
               </div>
               <button
@@ -302,25 +310,25 @@ export default function Layout() {
             <div className="welcome-modal-body">
               <div className="welcome-steps">
                 <div className="welcome-step">
-                  <div className="welcome-step-num">01 · LOCAL AUDIO</div>
-                  <h3>Save Dog Audio</h3>
+                  <div className="welcome-step-num">01 · AUDIO ANALYSIS</div>
+                  <h3>Record or Upload Dog Audio</h3>
                   <p>
-                    Record or select audio and save it on this device. Classification and acoustic feature extraction
-                    are unavailable in this local-only build.
+                    Analyze vocalizations with the configured backend when available. Acoustic interpretations are
+                    experimental and are not veterinary diagnoses.
                   </p>
                 </div>
                 <div className="welcome-step">
                   <div className="welcome-step-num">02 · EXPERIMENTS</div>
                   <h3>Log Observations</h3>
                   <p>
-                    Create dog-focused experimental logs and pseudonymous review notes stored only in this browser.
+                    Create dog-focused experimental logs and pseudonymous review notes within this workspace.
                   </p>
                 </div>
                 <div className="welcome-step">
-                  <div className="welcome-step-num">03 · LOCAL PROFILES</div>
+                  <div className="welcome-step-num">03 · WORKSPACE PROFILES</div>
                   <h3>Dog Profiles &amp; Archive</h3>
                   <p>
-                    Add dog profiles, review saved audio, and clear all local data in Local Data Settings.
+                    Add profiles, review recordings, or clear this workspace in Settings.
                   </p>
                 </div>
               </div>

@@ -1,6 +1,7 @@
 """Relational schema. Every user-owned row carries user_id for authorization."""
 
-from __future__ import annotations
+from typing import Optional
+
 
 from datetime import datetime, timezone
 
@@ -27,9 +28,9 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False, index=True)
-    password_hash: Mapped[str] = mapped_column(String(200), nullable=False)
-    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[Optional[str]] = mapped_column(String(320), unique=True, nullable=True, index=True)
+    password_hash: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False, default="Device Workspace")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 

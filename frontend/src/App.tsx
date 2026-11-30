@@ -3,10 +3,10 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { warmupBackend } from "./api";
 import Layout from "./Layout";
 import Dashboard from "./pages/Dashboard";
-import Analyze from "./pages/Analyze";
-import Communicate from "./pages/Communicate";
-import ValidationLab from "./pages/ValidationLab";
-import Dogs from "./pages/Dogs";
+const Analyze = lazy(() => import("./pages/Analyze"));
+const Communicate = lazy(() => import("./pages/Communicate"));
+const ValidationLab = lazy(() => import("./pages/ValidationLab"));
+const Dogs = lazy(() => import("./pages/Dogs"));
 const History = lazy(() => import("./pages/History"));
 const Analytics = lazy(() => import("./pages/Analytics"));
 const Settings = lazy(() => import("./pages/Settings"));
@@ -79,13 +79,13 @@ export default function App() {
         <Route path="/cookie-settings" element={<CookieSettings />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/data-deletion" element={<DataDeletion />} />
-        {/* Local-only Workspace */}
+        {/* Workspace-key isolated application */}
         <Route path="/app" element={<Layout />}>
           <Route index element={<Dashboard />} />
-          <Route path="analyze" element={<Analyze />} />
-          <Route path="communicate" element={<Communicate />} />
-          <Route path="experiments" element={<ValidationLab />} />
-          <Route path="dogs" element={<Dogs />} />
+          <Route path="analyze" element={<Suspense fallback={<div role="status">Loading audio tools…</div>}><Analyze /></Suspense>} />
+          <Route path="communicate" element={<Suspense fallback={<div role="status">Loading communication lab…</div>}><Communicate /></Suspense>} />
+          <Route path="experiments" element={<Suspense fallback={<div role="status">Loading validation lab…</div>}><ValidationLab /></Suspense>} />
+          <Route path="dogs" element={<Suspense fallback={<div role="status">Loading dog profiles…</div>}><Dogs /></Suspense>} />
           <Route path="history" element={<Suspense fallback={<div>Loading History…</div>}><History /></Suspense>} />
           <Route path="analytics" element={<Suspense fallback={<div>Loading Analytics…</div>}><Analytics /></Suspense>} />
           <Route path="settings" element={<Suspense fallback={<div>Loading Settings…</div>}><Settings /></Suspense>} />
@@ -100,15 +100,15 @@ export default function App() {
 const ROUTE_TITLES: Record<string, { title: string; desc: string }> = {
   "/": {
     title: "CanineSense AI · Bioacoustic Canine Intelligence",
-    desc: "A local-only workspace for dog profiles, vocalization recordings, and experimental observations.",
+    desc: "A private, workspace-key isolated application for canine vocalization recordings and analysis.",
   },
   "/app": {
     title: "Dashboard · CanineSense AI Acoustic Lab",
-    desc: "Overview of dog profiles and recordings stored in this browser on this device.",
+    desc: "Private workspace dashboard for dog profiles, vocalization recordings, and experimental analysis.",
   },
   "/app/analyze": {
     title: "Engine A · Acoustic Vocalization Analysis · CanineSense AI",
-    desc: "Record or select dog audio to save it locally. Classification is unavailable in this local-only build.",
+    desc: "Record or select dog audio for experimental acoustic analysis in your private workspace.",
   },
   "/app/communicate": {
     title: "Engine B · Canine Vocalization Lab · CanineSense AI",
@@ -120,11 +120,11 @@ const ROUTE_TITLES: Record<string, { title: string; desc: string }> = {
   },
   "/app/dogs": {
     title: "Canine Profiles · CanineSense AI",
-    desc: "Manage dog profiles stored locally in this browser.",
+    desc: "Manage dog profiles isolated to your private CanineSense workspace.",
   },
   "/app/history": {
     title: "Recording Archive · CanineSense AI",
-    desc: "Review dog vocalization recordings stored in this browser.",
+    desc: "Review dog vocalization recordings and analysis in your private workspace.",
   },
   "/app/analytics": {
     title: "Corpus Analytics & Model Card · CanineSense AI",

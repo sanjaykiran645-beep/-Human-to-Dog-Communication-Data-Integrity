@@ -53,7 +53,7 @@ export default function History() {
       localStorage.setItem(cacheKey, JSON.stringify(localRecs));
       setItems((prev) => prev.filter((x) => x.id !== id));
     } catch (e: any) {
-      setErr(String(e?.message || "Could not delete the local recording."));
+      setErr(String(e?.message || "Could not delete the workspace recording."));
     }
   }
 
@@ -105,7 +105,7 @@ export default function History() {
               Saved Vocalization History ({filtered.length})
             </h2>
             <p className="muted" style={{ margin: "4px 0 0 0", fontSize: 14, overflowWrap: "anywhere" }}>
-              Review recordings saved in this browser on this device.
+              Review recordings and analysis associated with this private workspace.
             </p>
           </div>
           <div className="row" style={{ gap: 10, flexWrap: "wrap", minWidth: 0, maxWidth: "100%", flex: "1 1 240px", justifyContent: "flex-end" }}>
@@ -127,7 +127,7 @@ export default function History() {
           <div style={{ padding: 24, textAlign: "center", borderRadius: 14, border: "1px dashed rgba(0,0,0,0.15)" }}>
             <div style={{ fontWeight: 700, fontSize: 16 }}>No saved recordings yet</div>
             <p className="muted" style={{ fontSize: 13, margin: "6px 0 16px 0" }}>
-              Record or upload a clip to save it locally on this device.
+              Record or upload a clip to add it to this workspace.
             </p>
             <Link to="/app/analyze" className="btn btn-primary btn-sm">Go to Analyzer</Link>
           </div>
@@ -141,12 +141,12 @@ export default function History() {
                 a.scenario?.spoken_meaning ||
                 a.explanation?.summary ||
                 a.behavior?.scenario?.spoken_meaning ||
-                "Recording saved locally; no interpretation was generated.";
+                "Recording saved; no interpretation was generated.";
               const why =
                 a.scenario?.why_purpose ||
                 a.explanation?.why ||
                 a.behavior?.scenario?.why_purpose ||
-                "No acoustic interpretation was produced in this local-only workspace.";
+                "No acoustic interpretation was produced for this recording.";
               const f0 = Number(a.features?.f0_mean);
               const processedPath = r.media_urls?.processed || (r.id ? `/api/recordings/${r.id}/media/processed` : null);
 

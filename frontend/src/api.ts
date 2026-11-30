@@ -357,7 +357,11 @@ export async function warmupBackend(onSlowWakeup?: (waking: boolean) => void): P
   }
   const { signal, cleanup } = combineSignals(STANDARD_TIMEOUT_MS);
   try {
-    const res = await fetch(`${API_BASE}/api/health`, { method: "GET", signal });
+    const res = await fetch(`${API_BASE}/api/health`, {
+      method: "GET",
+      headers: buildAuthHeaders(undefined, true),
+      signal,
+    });
     return res.ok;
   } catch {
     return false;

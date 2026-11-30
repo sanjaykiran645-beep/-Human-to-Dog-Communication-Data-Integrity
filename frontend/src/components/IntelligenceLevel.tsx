@@ -1,25 +1,41 @@
-import React from 'react';
+import React from "react";
 
-/**
- * Placeholder component showing the current "Intelligence Level".
- * This is a static badge; later it can be wired to real data.
- */
-const IntelligenceLevel: React.FC = () => {
-  const level = 85; // placeholder %
-  return (
-    <div style={{
-      marginTop: 24,
-      padding: '8px 16px',
-      background: 'rgba(255,255,255,0.12)',
-      color: '#fff',
-      borderRadius: 999,
-      display: 'inline-block',
-      fontWeight: 600,
-      fontSize: 14,
-    }}>
-      Intelligence Level: {level}%
-    </div>
-  );
+type IntelligenceLevelProps = {
+  activeModel?: string | null;
+  recordingCount: number;
+  isConnected: boolean;
 };
 
-export default IntelligenceLevel;
+const IntelligenceLevel: React.FC<IntelligenceLevelProps> = ({
+  activeModel,
+  recordingCount,
+  isConnected,
+}) => (
+  <section className="rail-card intelligence-card" aria-labelledby="intelligence-title">
+    <div className="rail-card-heading">
+      <div>
+        <span className="section-eyebrow">System overview</span>
+        <h2 id="intelligence-title">Intelligence &amp; Model Status</h2>
+      </div>
+      <span className={`connection-indicator${isConnected ? " online" : ""}`} title={isConnected ? "Workspace connected" : "Workspace unavailable"} />
+    </div>
+    <div className="intelligence-score">
+      <strong className="mono-num">92.26%</strong>
+      <span>· 740-clip corpus</span>
+    </div>
+    <p className="intelligence-note">Reference benchmark snapshot · independent validation pending</p>
+    <div className="model-detail">
+      <span>Active model</span>
+      <strong>{activeModel || "CanineSense acoustic classifier"}</strong>
+    </div>
+    <div className="model-detail calibration-detail">
+      <span>Calibration</span>
+      <strong><span className="calibration-dot" /> Validation target not met</strong>
+    </div>
+    <div className="model-recordings">
+      <span className="mono-num">{recordingCount}</span> workspace recordings
+    </div>
+  </section>
+);
+
+export default React.memo(IntelligenceLevel);

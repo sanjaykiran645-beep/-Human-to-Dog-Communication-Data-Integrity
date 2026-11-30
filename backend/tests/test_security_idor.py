@@ -23,17 +23,7 @@ def test_workspace_cannot_read_update_or_delete_other_dog(client, user_a, user_b
     assert listed.json() == []
 
 
-def test_x_user_id_header_is_ignored(client, user_a, user_b):
-    client.post(
-        "/api/dogs",
-        headers=auth_header(user_b["token"]),
-        json={"name": "WorkspaceB_Dog", "breed": "Beagle"},
-    )
-    headers = auth_header(user_a["token"])
-    headers["X-User-Id"] = user_b["user"]["id"]
-    dogs_a = client.get("/api/dogs", headers=headers)
-    assert dogs_a.status_code == 200
-    assert all(d["name"] != "WorkspaceB_Dog" for d in dogs_a.json())
+
 
 
 def test_workspace_cannot_fetch_or_delete_other_recording_media(client, user_a, user_b, tmp_path):

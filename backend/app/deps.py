@@ -78,10 +78,9 @@ def limit_generate(request: Request) -> None:
 def get_workspace_id(
     request: Request,
     x_workspace_key: str | None = Header(default=None, alias="X-Workspace-Key"),
-    x_user_id: str | None = Header(default=None, alias="X-User-Id"),
 ) -> str:
     """Validate X-Workspace-Key and return its SHA-256 derived workspace ID. Ignores X-User-Id."""
-    _ = x_user_id  # explicitly discarded
+
     rate_limit(request, "general", RATE_LIMIT_GENERAL)
     raw = (x_workspace_key or "").strip()
     if not raw or not _WORKSPACE_KEY_RE.fullmatch(raw):

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback, Suspense, lazy } from "react";
+import React, { useEffect, useRef, useState, lazy } from "react";
 
 // Lazy-loaded heavy components for better initial load performance
 const BehaviorSummary = lazy(() => import('../components/BehaviorSummary'));

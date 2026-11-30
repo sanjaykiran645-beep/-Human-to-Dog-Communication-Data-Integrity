@@ -1,3 +1,5 @@
+import React from "react";
+
 type BehaviorSummaryProps = {
   behavior?: Record<string, any> | null;
   features?: Record<string, any> | null;
@@ -6,7 +8,7 @@ type BehaviorSummaryProps = {
 const formatContext = (value: unknown) =>
   String(value || "insufficient evidence").replace(/_/g, " ");
 
-export default function BehaviorSummary({ behavior, features }: BehaviorSummaryProps) {
+function BehaviorSummary({ behavior, features }: BehaviorSummaryProps) {
   const b = behavior || {};
   const f = features || {};
   const profile = b.profile_calibration || {};
@@ -30,7 +32,9 @@ export default function BehaviorSummary({ behavior, features }: BehaviorSummaryP
         <h3 style={{ margin: "4px 0 8px", textTransform: "capitalize" }}>
           {b.insufficient_evidence ? "Insufficient evidence" : formatContext(b.context)}
         </h3>
-        <p style={{ margin: 0, overflowWrap: "anywhere" }}>{b.rationale || "Audio alone cannot determine a dog's intent."}</p>
+        <p style={{ margin: 0, overflowWrap: "anywhere" }}>
+          {b.rationale || "Audio alone cannot determine a dog's intent."}
+        </p>
         <p className="tiny" style={{ margin: "8px 0 0" }}>
           Valence: <strong>{b.valence_label || "undetermined"}</strong>
           {typeof b.valence_score === "number" && ` (${b.valence_score.toFixed(2)}, heuristic)`}
@@ -44,9 +48,13 @@ export default function BehaviorSummary({ behavior, features }: BehaviorSummaryP
           <strong>Body language to observe</strong>
           {cues.length ? (
             <ul style={{ margin: "6px 0 0", paddingLeft: 20 }}>
-              {cues.map((cue: string, index: number) => <li key={`${cue}-${index}`}>{cue}</li>)}
+              {cues.map((cue: string, index: number) => (
+                <li key={`${cue}-${index}`}>{cue}</li>
+              ))}
             </ul>
-          ) : <p className="tiny">Observe posture, ears, tail, gaze, and distance from the trigger.</p>}
+          ) : (
+            <p className="tiny">Observe posture, ears, tail, gaze, and distance from the trigger.</p>
+          )}
         </div>
         <div style={{ minWidth: 0 }}>
           <strong>Acoustic and profile notes</strong>
@@ -84,9 +92,12 @@ export default function BehaviorSummary({ behavior, features }: BehaviorSummaryP
           </p>
         </div>
       </div>
+
       <p className="tiny" style={{ margin: 0 }}>
         Experimental acoustic interpretation, not a diagnosis. Consider the dog's behavior and environment.
       </p>
     </section>
   );
 }
+
+export default React.memo(BehaviorSummary);

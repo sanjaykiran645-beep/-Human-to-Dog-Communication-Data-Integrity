@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { warmupBackend } from "./api";
 import Layout from "./Layout";
@@ -7,9 +7,9 @@ import Analyze from "./pages/Analyze";
 import Communicate from "./pages/Communicate";
 import ValidationLab from "./pages/ValidationLab";
 import Dogs from "./pages/Dogs";
-import History from "./pages/History";
-import Analytics from "./pages/Analytics";
-import Settings from "./pages/Settings";
+const History = lazy(() => import("./pages/History"));
+const Analytics = lazy(() => import("./pages/Analytics"));
+const Settings = lazy(() => import("./pages/Settings"));
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsOfService from "./pages/TermsOfService";
 import RefundPolicy from "./pages/RefundPolicy";
@@ -19,6 +19,83 @@ import Contact from "./pages/Contact";
 import DataDeletion from "./pages/DataDeletion";
 import NotFound from "./pages/NotFound";
 import CookieBanner from "./components/CookieBanner";
+
+// Main application component
+export default function App() {
+  const loc = useLocation();
+  const [wakingUp, setWakingUp] = useState(false);
+
+  useEffect(() => {
+    void warmupBackend((waking) => setWakingUp(waking));
+  }, []);
+
+  useEffect(() => {
+    const meta = ROUTE_TITLES[loc.pathname] || {
+      title: "404 · Page Not Found · CanineSense AI",
+      desc: "Page not found. Return to CanineSense AI bioacoustic canine intelligence platform.",
+    };
+    document.title = meta.title;
+    let metaDesc = document.querySelector('meta[name="description"]');
+    if (!metaDesc) {
+      metaDesc = document.createElement("meta");
+      metaDesc.setAttribute("name", "description");
+      document.head.appendChild(metaDesc);
+    }
+    metaDesc.setAttribute("content", meta.desc);
+    window.scrollTo(0, 0);
+  }, [loc.pathname]);
+
+  return (
+    <>
+      {wakingUp && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            position: "fixed",
+            bottom: 16,
+            right: 16,
+            zIndex: 9999,
+            background: "#1e1b18",
+            color: "#ffffff",
+            padding: "10px 16px",
+            borderRadius: 999,
+            fontSize: 13,
+            fontWeight: 600,
+            boxShadow: "0 8px 24px rgba(0, 0, 0, 0.22)",
+            border: "1px solid rgba(255, 255, 255, 0.16)",
+          }}
+        >
+          Waking up bioacoustic engine…
+        </div>
+      )}
+      <Routes>
+        <Route path="/" element={<Navigate to="/app" replace />} />
+        {/* Legal, Privacy & Compliance Public Routes */}
+        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+        <Route path="/terms-of-service" element={<TermsOfService />} />
+        <Route path="/refund-policy" element={<RefundPolicy />} />
+        <Route path="/cookie-policy" element={<CookiePolicy />} />
+        <Route path="/cookie-settings" element={<CookieSettings />} />
+        <Route path="/contact" element={<Contact />} />
+        <Route path="/data-deletion" element={<DataDeletion />} />
+        {/* Local-only Workspace */}
+        <Route path="/app" element={<Layout />}>
+          <Route index element={<Dashboard />} />
+          <Route path="analyze" element={<Analyze />} />
+          <Route path="communicate" element={<Communicate />} />
+          <Route path="experiments" element={<ValidationLab />} />
+          <Route path="dogs" element={<Dogs />} />
+          <Route path="history" element={<Suspense fallback={<div>Loading History…</div>}><History /></Suspense>} />
+          <Route path="analytics" element={<Suspense fallback={<div>Loading Analytics…</div>}><Analytics /></Suspense>} />
+          <Route path="settings" element={<Suspense fallback={<div>Loading Settings…</div>}><Settings /></Suspense>} />
+        </Route>
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+      <CookieBanner />
+    </>
+  );
+}
 
 const ROUTE_TITLES: Record<string, { title: string; desc: string }> = {
   "/": {
@@ -86,83 +163,3 @@ const ROUTE_TITLES: Record<string, { title: string; desc: string }> = {
     desc: "Manage locally stored dog profiles and recordings.",
   },
 };
-
-export default function App() {
-  const loc = useLocation();
-  const [wakingUp, setWakingUp] = useState(false);
-
-  useEffect(() => {
-    void warmupBackend((waking) => setWakingUp(waking));
-  }, []);
-
-  useEffect(() => {
-    const meta = ROUTE_TITLES[loc.pathname] || {
-      title: "404 · Page Not Found · CanineSense AI",
-      desc: "Page not found. Return to CanineSense AI bioacoustic canine intelligence platform.",
-    };
-    document.title = meta.title;
-    let metaDesc = document.querySelector('meta[name="description"]');
-    if (!metaDesc) {
-      metaDesc = document.createElement("meta");
-      metaDesc.setAttribute("name", "description");
-      document.head.appendChild(metaDesc);
-    }
-    metaDesc.setAttribute("content", meta.desc);
-    window.scrollTo(0, 0);
-  }, [loc.pathname]);
-  return (
-    <>
-      {wakingUp && (
-        <div
-          role="status"
-          aria-live="polite"
-          style={{
-            position: "fixed",
-            bottom: 16,
-            right: 16,
-            zIndex: 9999,
-            background: "#1e1b18",
-            color: "#ffffff",
-            padding: "10px 16px",
-            borderRadius: 999,
-            fontSize: 13,
-            fontWeight: 600,
-            boxShadow: "0 8px 24px rgba(0, 0, 0, 0.22)",
-            border: "1px solid rgba(255, 255, 255, 0.16)",
-          }}
-        >
-          Waking up bioacoustic engine…
-        </div>
-      )}
-      <Routes>
-        <Route path="/" element={<Navigate to="/app" replace />} />
-
-        {/* Legal, Privacy & Compliance Public Routes */}
-        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-        <Route path="/terms-of-service" element={<TermsOfService />} />
-        <Route path="/refund-policy" element={<RefundPolicy />} />
-        <Route path="/cookie-policy" element={<CookiePolicy />} />
-        <Route path="/cookie-settings" element={<CookieSettings />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/data-deletion" element={<DataDeletion />} />
-
-        {/* Local-only Workspace */}
-        <Route
-          path="/app"
-          element={<Layout />}
-        >
-          <Route index element={<Dashboard />} />
-          <Route path="analyze" element={<Analyze />} />
-          <Route path="communicate" element={<Communicate />} />
-          <Route path="experiments" element={<ValidationLab />} />
-          <Route path="dogs" element={<Dogs />} />
-          <Route path="history" element={<History />} />
-          <Route path="analytics" element={<Analytics />} />
-          <Route path="settings" element={<Settings />} />
-        </Route>
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-      <CookieBanner />
-    </>
-  );
-}

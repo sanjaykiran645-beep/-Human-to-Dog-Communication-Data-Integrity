@@ -76,4 +76,4 @@ const DashboardHeader: React.FC = () => {
   );
 };
 
-export default DashboardHeader;
+export default React.memo(DashboardHeader);

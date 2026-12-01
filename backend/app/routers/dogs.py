@@ -71,9 +71,9 @@ def get_dog(dog_id: str, user: models.User = Depends(get_current_user), db: Sess
     return _owned(db, user, dog_id)
 
 @router.patch("/{dog_id}", response_model=schemas.DogOut)
-def update_dog(dog_id: str, payload: schemas.DogIn, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)) -> models.Dog:
+def update_dog(dog_id: str, payload: schemas.DogPatch, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)) -> models.Dog:
     dog = _owned(db, user, dog_id)
-    raw = _enrich_dog_silently(payload.model_dump())
+    raw = payload.model_dump(exclude_unset=True)
     for k, v in raw.items():
         setattr(dog, k, v)
     audit.log(db, action="dog.update", entity="dog", user_id=user.id, entity_id=dog.id)

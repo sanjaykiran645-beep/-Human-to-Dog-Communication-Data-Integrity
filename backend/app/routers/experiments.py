@@ -1101,6 +1101,7 @@ def list_adverse_events(
 
 # Scientific Metrics & Research Exports
 
+@router.get("")
 @router.get("/metrics")
 def get_experimental_metrics(
     user: models.User = Depends(get_current_user),

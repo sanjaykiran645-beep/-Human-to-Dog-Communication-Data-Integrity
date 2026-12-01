@@ -94,17 +94,17 @@ export default function ValidationLab() {
   }
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     (async () => {
       try {
         const [pRes, cRes, tRes, mRes, preRes] = await Promise.all([
-          api<StudyParticipant[]>("/api/experiments/participants"),
-          api<ExperimentalCue[]>("/api/experiments/cues"),
-          api<BehaviouralTrial[]>("/api/experiments/trials"),
-          api<ExperimentalMetrics>("/api/experiments/metrics"),
-          api<any[]>("/api/experiments/preregistrations"),
+          api<StudyParticipant[]>("/api/experiments/participants", { signal: controller.signal }),
+          api<ExperimentalCue[]>("/api/experiments/cues", { signal: controller.signal }),
+          api<BehaviouralTrial[]>("/api/experiments/trials", { signal: controller.signal }),
+          api<ExperimentalMetrics>("/api/experiments/metrics", { signal: controller.signal }),
+          api<any[]>("/api/experiments/preregistrations", { signal: controller.signal }),
         ]);
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setParticipants(pRes || []);
         setCues(cRes || []);
         setTrials(tRes || []);
@@ -113,13 +113,15 @@ export default function ValidationLab() {
         setSelectedParticipantId((prev) => prev || pRes?.[0]?.id || "");
         setSelectedCueId((prev) => prev || cRes?.[0]?.id || "");
       } catch (e: any) {
-        if (!cancelled) setErr(e?.message || "Failed to load experimental telemetry");
+        if (!controller.signal.aborted && e?.name !== "AbortError") {
+          setErr(e?.message || "Failed to load experimental telemetry");
+        }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     })();
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, []);
 

@@ -1,14 +1,17 @@
 import React from "react";
+import type { Dog } from "../api";
+import DogPortrait from "./DogPortrait";
 
 type BehaviorSummaryProps = {
   behavior?: Record<string, any> | null;
   features?: Record<string, any> | null;
+  dog?: Pick<Dog, "id" | "name" | "breed" | "photoUrl" | "avatar_url" | "breed_photo_key"> | null;
 };
 
 const formatContext = (value: unknown) =>
   String(value || "insufficient evidence").replace(/_/g, " ");
 
-function BehaviorSummary({ behavior, features }: BehaviorSummaryProps) {
+function BehaviorSummary({ behavior, features, dog }: BehaviorSummaryProps) {
   const b = behavior || {};
   const f = features || {};
   const profile = b.profile_calibration || {};
@@ -27,6 +30,22 @@ function BehaviorSummary({ behavior, features }: BehaviorSummaryProps) {
       className="card stack"
       style={{ minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere", padding: "clamp(14px, 4vw, 22px)" }}
     >
+      {dog && (
+        <div className="row" style={{ gap: 10, alignItems: "center", minWidth: 0 }}>
+          <DogPortrait
+            breed={dog.breed}
+            photoUrl={dog.photoUrl}
+            avatarUrl={dog.avatar_url}
+            photoKey={dog.breed_photo_key}
+            alt={`${dog.name} portrait`}
+            className="pet-avatar-lg"
+          />
+          <div style={{ minWidth: 0 }}>
+            <strong>{dog.name}</strong>
+            <div className="tiny">{dog.breed || "Mixed Breed"}</div>
+          </div>
+        </div>
+      )}
       <div>
         <div className="kicker">Tentative behavior context</div>
         <h3 style={{ margin: "4px 0 8px", textTransform: "capitalize" }}>

@@ -1,17 +1,13 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import type { Dog } from "../api";
-import { HERO_DOG_PORTRAIT, getDogPortrait } from "../utils/dogAvatars";
+import DogPortrait from "./DogPortrait";
 
 type DashboardHeaderProps = {
   activeDog?: Dog | null;
 };
 
 const DashboardHeader: React.FC<DashboardHeaderProps> = ({ activeDog }) => {
-  const portraitSrc = activeDog
-    ? getDogPortrait(activeDog.breed, activeDog.id)
-    : HERO_DOG_PORTRAIT;
-
   return (
     <section className="pet-hero" aria-label="Canine workspace overview">
       <div className="pet-hero-copy">
@@ -30,10 +26,14 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({ activeDog }) => {
         </div>
       </div>
       <div className="pet-hero-media">
-        <img
-          src={portraitSrc}
+        <DogPortrait
+          breed={activeDog ? activeDog.breed : "golden retriever"}
+          photoUrl={activeDog?.photoUrl}
+          avatarUrl={activeDog?.avatar_url}
+          photoKey={activeDog?.breed_photo_key}
           alt={activeDog ? `${activeDog.name} portrait` : "Friendly golden retriever dog portrait"}
           className="pet-hero-img"
+          loading="eager"
         />
         <div className="hero-portrait-label">
           <span>{activeDog?.name || "Your canine workspace"}</span>

@@ -1,15 +1,16 @@
 import { useEffect, useState, lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import type { ComponentType } from "react";
 import { warmupBackend } from "./api";
 import Layout from "./Layout";
 import Dashboard from "./pages/Dashboard";
-const Analyze = lazy(() => import("./pages/Analyze"));
-const Communicate = lazy(() => import("./pages/Communicate"));
-const ValidationLab = lazy(() => import("./pages/ValidationLab"));
-const Dogs = lazy(() => import("./pages/Dogs"));
-const History = lazy(() => import("./pages/History"));
-const Analytics = lazy(() => import("./pages/Analytics"));
-const Settings = lazy(() => import("./pages/Settings"));
+const Analyze = lazyWithRetry(() => import("./pages/Analyze"));
+const Communicate = lazyWithRetry(() => import("./pages/Communicate"));
+const ValidationLab = lazyWithRetry(() => import("./pages/ValidationLab"));
+const Dogs = lazyWithRetry(() => import("./pages/Dogs"));
+const History = lazyWithRetry(() => import("./pages/History"));
+const Analytics = lazyWithRetry(() => import("./pages/Analytics"));
+const Settings = lazyWithRetry(() => import("./pages/Settings"));
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsOfService from "./pages/TermsOfService";
 import RefundPolicy from "./pages/RefundPolicy";
@@ -20,13 +21,59 @@ import DataDeletion from "./pages/DataDeletion";
 import NotFound from "./pages/NotFound";
 import CookieBanner from "./components/CookieBanner";
 
+const CHUNK_RELOAD_KEY = "cs_lazy_chunk_reload_attempted";
+
+function clearChunkReloadMarker() {
+  try {
+    sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+  } catch (error) {
+    console.warn("Could not clear the lazy chunk reload marker.", error);
+  }
+}
+
+function lazyWithRetry<T extends ComponentType>(load: () => Promise<{ default: T }>) {
+  return lazy(async () => {
+    try {
+      const module = await load();
+      clearChunkReloadMarker();
+      return module;
+    } catch (firstError) {
+      await new Promise((resolve) => window.setTimeout(resolve, 200));
+      try {
+        const module = await load();
+        clearChunkReloadMarker();
+        return module;
+      } catch (retryError) {
+        let alreadyReloaded: boolean;
+        try {
+          alreadyReloaded = sessionStorage.getItem(CHUNK_RELOAD_KEY) === "1";
+        } catch (storageError) {
+          console.error("Could not safely retry a failed page chunk.", storageError);
+          throw retryError || firstError;
+        }
+        if (alreadyReloaded) throw retryError || firstError;
+        try {
+          sessionStorage.setItem(CHUNK_RELOAD_KEY, "1");
+        } catch (storageError) {
+          console.error("Could not safely retry a failed page chunk.", storageError);
+          throw retryError || firstError;
+        }
+        window.location.reload();
+        return new Promise<never>(() => {});
+      }
+    }
+  });
+}
+
 // Main application component
 export default function App() {
   const loc = useLocation();
   const [wakingUp, setWakingUp] = useState(false);
 
   useEffect(() => {
-    void warmupBackend((waking) => setWakingUp(waking));
+    const controller = new AbortController();
+    void warmupBackend((waking) => setWakingUp(waking), controller.signal);
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {

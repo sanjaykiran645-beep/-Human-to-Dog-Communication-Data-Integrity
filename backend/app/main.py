@@ -16,7 +16,11 @@ from .db import LATEST_MIGRATION_VERSION, get_applied_migrations, init_db
 from .routers import analytics, communicate, dogs, experiments, recordings
 from .services.audio import decoder_status, find_ffmpeg
 from .services.durability import check_backup_health
-from .services.inference import is_accuracy_target_met
+from .services.inference import (
+    get_inference_runtime_metrics,
+    is_accuracy_target_met,
+    reset_inference_runtime_metrics,
+)
 from .services.storage import StorageQuotaExceededError, StorageUnavailableError
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -104,6 +108,7 @@ def health() -> dict:
     mig_ver = applied[-1] if applied else LATEST_MIGRATION_VERSION
     durable_storage = not IS_EPHEMERAL_STORAGE
     durable_backup = False if IS_EPHEMERAL_STORAGE else (bkp["backup_count"] > 0 and bkp["status"] == "OK")
+    inference_runtime = get_inference_runtime_metrics()
     return {
         "status": "ok" if dec["soundfile_wav"] else "degraded",
         "version": __version__,
@@ -111,6 +116,10 @@ def health() -> dict:
         "behavior_model": BEHAVIOR_MODEL_VERSION,
         "synth_model": SYNTH_MODEL_VERSION,
         "accuracy_target_met": is_accuracy_target_met(),
+        "model_artifact_status": inference_runtime["model_artifact_status"],
+        "active_model": inference_runtime["active_model"],
+        "inference_latency_ms": inference_runtime["inference_latency_ms"],
+        "inference_count": inference_runtime["inference_count"],
         "decoder": dec,
         "persistence": {
             "provider": STORAGE_PROVIDER,
@@ -150,14 +159,19 @@ def startup() -> None:
         )
     try:
         import numpy as np
-        from .services.features import extract_features
-        from .services.inference import predict_vocalization
+        from .services.features import extract_features, initialize_feature_models
+        from .services.inference import PRODUCTION, predict_vocalization
 
+        initialize_feature_models()
+        if hasattr(PRODUCTION, "warmup"):
+            PRODUCTION.warmup()
         y_warm = (0.25 * np.sin(2.0 * np.pi * 440.0 * np.linspace(0.0, 0.6, 13230))).astype(np.float32)
         f_warm = extract_features(y_warm, 22050)
         predict_vocalization(f_warm, {"status": "ok"})
     except Exception:
         log.warning("Startup DSP/ML warmup skipped", exc_info=True)
+    finally:
+        reset_inference_runtime_metrics()
     log.info("CanineSense AI %s ready (model %s, target_met=%s)", __version__, MODEL_VERSION, is_accuracy_target_met())
 
 

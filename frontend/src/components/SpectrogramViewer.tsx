@@ -69,6 +69,7 @@ export default function SpectrogramViewer({
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     let createdWave: string | null = null;
     let createdSpec: string | null = null;
 
@@ -91,6 +92,7 @@ export default function SpectrogramViewer({
     if (!spectrogramDataPath && !spectrogramImagePath && !waveformPath) {
       return () => {
         cancelled = true;
+        controller.abort();
       };
     }
 
@@ -98,7 +100,7 @@ export default function SpectrogramViewer({
 
     if (spectrogramDataPath) {
       tasks.push(
-        api<any>(spectrogramDataPath)
+        api<any>(spectrogramDataPath, { signal: controller.signal })
           .then((d) => {
             if (!cancelled) setSpecData(d);
           })
@@ -110,7 +112,7 @@ export default function SpectrogramViewer({
 
     if (waveformPath) {
       tasks.push(
-        mediaUrl(waveformPath)
+        mediaUrl(waveformPath, controller.signal)
           .then((u) => {
             if (cancelled) {
               URL.revokeObjectURL(u);
@@ -125,7 +127,7 @@ export default function SpectrogramViewer({
 
     if (spectrogramImagePath) {
       tasks.push(
-        mediaUrl(spectrogramImagePath)
+        mediaUrl(spectrogramImagePath, controller.signal)
           .then((u) => {
             if (cancelled) {
               URL.revokeObjectURL(u);
@@ -144,6 +146,7 @@ export default function SpectrogramViewer({
 
     return () => {
       cancelled = true;
+      controller.abort();
       if (createdWave) URL.revokeObjectURL(createdWave);
       if (createdSpec) URL.revokeObjectURL(createdSpec);
     };

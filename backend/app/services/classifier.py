@@ -323,10 +323,52 @@ def _softmax(scores: dict[str, float], temperature: float = 0.82) -> dict[str, f
     return {k: float(p[i]) for i, k in enumerate(keys)}
 
 
-def _abstain_response(reason: str, probs: dict[str, float] | None = None, alternatives: list[dict[str, Any]] | None = None, raw_scores: dict[str, float] | None = None) -> dict[str, Any]:
+def quality_confidence_factor(features: dict[str, Any], quality: dict[str, Any] | None = None) -> float:
+    """Reduce reported confidence for short, noisy, clipped, or otherwise poor recordings."""
+    features = features if isinstance(features, dict) else {}
+    quality = quality or {}
+    duration = features.get("duration")
+    try:
+        duration = float(duration)
+    except (TypeError, ValueError):
+        duration = 0.0
+    if not np.isfinite(duration):
+        duration = 0.0
+    duration_factor = min(1.0, max(0.2, duration / 0.6))
+
+    snr = quality.get("snr_db")
+    try:
+        snr = float(snr)
+    except (TypeError, ValueError):
+        snr = None
+    snr_factor = min(1.0, max(0.2, (snr + 3.0) / 18.0)) if snr is not None and np.isfinite(snr) else 1.0
+
+    clipping = quality.get("clipping_ratio")
+    try:
+        clipping = float(clipping)
+    except (TypeError, ValueError):
+        clipping = 0.0
+    if not np.isfinite(clipping):
+        clipping = 0.0
+    clipping_factor = min(1.0, max(0.2, 1.0 - max(0.0, clipping) * 4.0))
+
+    status_factor = {"fair": 0.8, "poor": 0.5, "reject": 0.0}.get(quality.get("status"), 1.0)
+    return round(min(duration_factor, snr_factor, clipping_factor, status_factor), 4)
+
+
+def _abstain_response(
+    reason: str,
+    probs: dict[str, float] | None = None,
+    alternatives: list[dict[str, Any]] | None = None,
+    raw_scores: dict[str, float] | None = None,
+    quality_factor: float = 0.0,
+) -> dict[str, Any]:
     return {
         "vocalization": ABSTAIN,
         "confidence": 0.0,
+        "model_probability": None,
+        "quality_factor": quality_factor,
+        "confidence_basis": "unvalidated_heuristic",
         "abstained": True,
         "abstain_reason": reason,
         "probabilities": probs or {k: 0.0 for k in CLASSES},
@@ -352,36 +394,44 @@ def classify(features: dict[str, Any], quality: dict[str, Any] | None = None) ->
     qstatus = quality.get("status", "ok")
 
     if qstatus == "reject":
-        return _abstain_response("Audio quality is too poor for classification.")
+        return _abstain_response(
+            "Audio quality is too poor for classification.",
+            quality_factor=quality_confidence_factor(features, quality),
+        )
 
     valid, val_err = _validate_features(features)
     if not valid:
-        return _abstain_response(val_err or "Insufficient or invalid acoustic measurements.")
+        return _abstain_response(
+            val_err or "Insufficient or invalid acoustic measurements.",
+            quality_factor=quality_confidence_factor(features, quality),
+        )
 
     scores = _class_scores(features)
     if float(sum(scores.values())) <= 0.5:
-        return _abstain_response("Acoustic evidence across all candidate classes is too weak.")
+        return _abstain_response(
+            "Acoustic evidence across all candidate classes is too weak.",
+            quality_factor=quality_confidence_factor(features, quality),
+        )
 
     probs = _softmax(scores)
     ranked = sorted(probs.items(), key=lambda kv: kv[1], reverse=True)
     top_label, top_p = ranked[0]
     second_p = ranked[1][1] if len(ranked) > 1 else 0.0
     margin = top_p - second_p
+    quality_factor = quality_confidence_factor(features, quality)
+    reported_confidence = top_p * quality_factor
 
     abstain = False
     reason = None
-    if top_p < ABSTAIN_MAX_PROB:
+    if reported_confidence < ABSTAIN_MAX_PROB:
         abstain = True
-        reason = "No class exceeded the confidence threshold."
+        reason = "Model evidence or recording quality is insufficient for a reliable label."
     elif margin < ABSTAIN_MARGIN and top_p < 0.52:
         abstain = True
         reason = "Top classes are too close to distinguish reliably."
-    elif qstatus == "poor" and top_p < 0.50:
-        abstain = True
-        reason = "Low audio quality combined with modest confidence."
 
     label = ABSTAIN if abstain else top_label
-    confidence = 0.0 if abstain else float(top_p)
+    confidence = 0.0 if abstain else float(reported_confidence)
 
     alternatives = [
         {"label": lab, "probability": round(p, 4)}
@@ -392,6 +442,9 @@ def classify(features: dict[str, Any], quality: dict[str, Any] | None = None) ->
     return {
         "vocalization": label,
         "confidence": round(float(confidence), 4),
+        "model_probability": round(float(top_p), 4),
+        "quality_factor": quality_factor,
+        "confidence_basis": "unvalidated_heuristic_softmax_adjusted_for_signal_quality",
         "abstained": abstain,
         "abstain_reason": reason,
         "probabilities": {k: round(v, 4) for k, v in probs.items()},

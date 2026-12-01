@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, mediaUrl } from "../api";
+import { api, apiCached, mediaUrl } from "../api";
 import type { Dog } from "../api";
 import {
   measurePcmMetrics,
@@ -647,16 +647,21 @@ export default function Communicate() {
   const latestRefBlobRef = useRef<string | null>(null);
 
   useEffect(() => {
-    api<Dog[]>("/api/dogs")
+    const controller = new AbortController();
+    apiCached<Dog[]>("/api/dogs", { signal: controller.signal, ttlMs: 10_000 })
       .then((list) => {
+        if (controller.signal.aborted) return;
         setDogs(list || []);
         if (list && list.length > 0) setDogId(list[0].id);
       })
       .catch((e: any) => {
-        setErr(String(e?.message || "Failed to load dog profiles."));
+        if (!controller.signal.aborted && e?.name !== "AbortError") {
+          setErr(String(e?.message || "Failed to load dog profiles."));
+        }
       });
 
     return () => {
+      controller.abort();
       if (latestBlobRef.current && latestBlobRef.current.startsWith("blob:")) {
         URL.revokeObjectURL(latestBlobRef.current);
       }

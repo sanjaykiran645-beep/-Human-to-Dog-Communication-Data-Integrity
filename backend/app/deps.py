@@ -10,6 +10,7 @@ import time
 from collections import defaultdict, deque
 
 from fastapi import Depends, Header, HTTPException, Request, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import models
@@ -108,7 +109,7 @@ def get_current_user(
         try:
             db.commit()
             db.refresh(user)
-        except Exception:
+        except IntegrityError:
             db.rollback()
             user = db.get(models.User, workspace_id)
             if user is None:

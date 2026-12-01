@@ -561,6 +561,7 @@ def preview_intent(payload: schemas.IntentIn, user: models.User = Depends(get_cu
     return parsed
 
 
+@router.post("")
 @router.post("/generate")
 def generate(
     request: Request,
@@ -1201,6 +1202,9 @@ def record_response(
             behavior_model_version=result["behavior"].get("model_version", BEHAVIOR_MODEL_VERSION),
             vocalization=clf["vocalization"],
             confidence=float(clf["confidence"]),
+            model_probability=clf.get("model_probability"),
+            quality_factor=clf.get("quality_factor"),
+            confidence_basis=clf.get("confidence_basis", "unvalidated_heuristic"),
             abstained=bool(clf["abstained"]),
             probabilities_json=json.dumps(clf.get("probabilities") or {}),
             alternatives_json=json.dumps(clf.get("alternatives") or []),

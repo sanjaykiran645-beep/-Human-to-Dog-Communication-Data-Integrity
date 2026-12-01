@@ -136,19 +136,17 @@ Or both windows at once:
 
 Open **http://127.0.0.1:5173/**
 
-- `/` landing
-- `/register` create account
-- `/login` sign in
-- `/app` authenticated lab
+- `/` redirects to the workspace
+- `/app` opens the anonymous workspace; no account, email, or password is required
 
-The browser talks to `/api/...` on the same origin. Vite proxies those calls to port 8000. Do not point the browser at `localhost:8000` from a remote preview.
+The browser stores a random `X-Workspace-Key` in local storage and sends it with API calls to isolate this workspace's dogs and recordings. Vite proxies `/api/...` calls to port 8000. Do not point the browser at `localhost:8000` from a remote preview.
 
 ## 10. Engine A (dog → human)
 
-1. Sign in → **Dog profiles** (optional) → **Analyze**
-2. Upload WAV/MP3/M4A/OGG/WEBM (max 15 MB, 60 s) or use **Rec**
+1. Open **Dog profiles** (optional) → **Analyze**
+2. Upload WAV/MP3/M4A/OGG/WEBM within the configured size and duration limits, or use **Rec**
 3. Wait for server inference (not a local fake)
-4. Read class, confidence, unknown/abstain, spectrogram, evidence, limitations
+4. Read the class, signal-quality-adjusted confidence, unknown/abstention status, spectrogram, evidence, and limitations; heuristic results are not presented as validated probabilities
 5. Results persist under **History**
 
 ## 11. Engine B (human → dog)

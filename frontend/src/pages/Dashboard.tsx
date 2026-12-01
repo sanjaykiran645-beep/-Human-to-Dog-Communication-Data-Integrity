@@ -1,15 +1,22 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api";
-import type { Dog } from "../api";
+import { api, apiCached } from "../api";
+import type { BackendHealth, Dog, WorkspaceAnalytics } from "../api";
+import DogPortrait from "../components/DogPortrait";
 import DashboardHeader from "../components/DashboardHeader";
 import IntelligenceLevel from "../components/IntelligenceLevel";
-import { getDogPortrait } from "../utils/dogAvatars";
 
 type Recording = {
   id: string;
   dog_id?: string | null;
-  dog_profile?: { name?: string; breed?: string } | null;
+  dog_profile?: {
+    id?: string;
+    name?: string;
+    breed?: string;
+    photoUrl?: string | null;
+    avatar_url?: string | null;
+    breed_photo_key?: string | null;
+  } | null;
   original_filename?: string;
   duration_sec?: number;
   created_at?: string;
@@ -17,6 +24,7 @@ type Recording = {
     model_version?: string;
     vocalization?: string;
     confidence?: number;
+    abstained?: boolean;
     behavior?: {
       context?: string;
       valence_label?: string;
@@ -73,11 +81,19 @@ const RecordingRow = memo(function RecordingRow({
     || "Undetermined";
   const breed = dog?.breed || recording.dog_profile?.breed || "Companion";
   const name = dog?.name || recording.dog_profile?.name || "Dog";
+  const photoDog = dog || recording.dog_profile;
 
   return (
     <article className="recording-row" role="listitem">
       <div className="recording-dog">
-        <img src={getDogPortrait(breed, dog?.id || recording.id)} alt={`${name} portrait`} className="recording-dog-photo" />
+        <DogPortrait
+          breed={breed}
+          photoUrl={photoDog?.photoUrl}
+          avatarUrl={photoDog?.avatar_url}
+          photoKey={photoDog?.breed_photo_key}
+          alt={`${name} portrait`}
+          className="recording-dog-photo"
+        />
         <div className="recording-dog-copy">
           <strong>{name}</strong>
           <span>{breed}</span>
@@ -110,16 +126,22 @@ const RecordingRow = memo(function RecordingRow({
 export default function Dashboard() {
   const [dogs, setDogs] = useState<Dog[]>([]);
   const [recordings, setRecordings] = useState<Recording[]>([]);
+  const [health, setHealth] = useState<BackendHealth | null>(null);
+  const [analytics, setAnalytics] = useState<WorkspaceAnalytics | null>(null);
+  const [metricsError, setMetricsError] = useState<string | null>(null);
   const [activeDogId, setActiveDogId] = useState<string>(() => localStorage.getItem(ACTIVE_DOG_STORAGE_KEY) || "");
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
-    Promise.all([api<Dog[]>("/api/dogs"), api<Recording[]>("/api/recordings")])
+    const controller = new AbortController();
+    Promise.all([
+      apiCached<Dog[]>("/api/dogs", { signal: controller.signal, ttlMs: 10_000 }),
+      api<Recording[]>("/api/recordings", { signal: controller.signal }),
+    ])
       .then(([dogList, recordingList]) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         const availableDogs = dogList || [];
         setDogs(availableDogs);
         setRecordings(recordingList || []);
@@ -133,14 +155,37 @@ export default function Dashboard() {
         }
       })
       .catch((error: unknown) => {
-        if (cancelled) return;
+        if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) return;
         setErr(error instanceof Error ? error.message : "Failed to load dashboard data from the workspace.");
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
+    return () => controller.abort();
+  }, [reloadTick]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.allSettled([
+      apiCached<BackendHealth>("/api/health", { signal: controller.signal, ttlMs: 5_000 }),
+      apiCached<WorkspaceAnalytics>("/api/analytics", { signal: controller.signal, ttlMs: 30_000 }),
+    ]).then(([healthResult, analyticsResult]) => {
+      if (controller.signal.aborted) return;
+      const failures: string[] = [];
+      if (healthResult.status === "fulfilled") {
+        setHealth(healthResult.value);
+      } else {
+        failures.push(healthResult.reason instanceof Error ? healthResult.reason.message : String(healthResult.reason));
+      }
+      if (analyticsResult.status === "fulfilled") {
+        setAnalytics(analyticsResult.value);
+      } else {
+        failures.push(analyticsResult.reason instanceof Error ? analyticsResult.reason.message : String(analyticsResult.reason));
+      }
+      setMetricsError(failures.length ? failures.join("; ") : null);
+    });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [reloadTick]);
 
@@ -154,7 +199,20 @@ export default function Dashboard() {
     return recordings.filter((recording) => !recording.dog_id || recording.dog_id === activeDog.id);
   }, [recordings, activeDog]);
   const visibleRecordings = useMemo(() => activeRecordings.slice(0, 5), [activeRecordings]);
-  const activeModel = recordings.find((recording) => recording.analysis?.model_version)?.analysis?.model_version;
+  const confidenceSummary = useMemo(() => {
+    if (!activeDog) return { average: null, count: 0 };
+    const scores = recordings.flatMap((recording) => {
+      const confidence = recording.analysis?.confidence;
+      if (recording.dog_id !== activeDog.id || typeof confidence !== "number" || !Number.isFinite(confidence)) {
+        return [];
+      }
+      return [confidence <= 1 ? confidence * 100 : confidence];
+    });
+    return {
+      average: scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null,
+      count: scores.length,
+    };
+  }, [activeDog, recordings]);
 
   const handleSelectDog = useCallback((id: string) => {
     setActiveDogId(id);
@@ -243,9 +301,14 @@ export default function Dashboard() {
 
       <aside className="dashboard-rail" aria-label="Workspace insights and dog profiles">
         <IntelligenceLevel
-          activeModel={activeModel || null}
+          health={health}
+          offlineBenchmark={analytics?.offline_benchmark}
           recordingCount={recordings.length}
-          isConnected={!loading && !err}
+          averageConfidence={confidenceSummary.average}
+          confidenceSampleCount={confidenceSummary.count}
+          confidenceDogName={activeDog?.name}
+          metricsError={metricsError}
+          isConnected={Boolean(health)}
         />
 
         <section className="rail-card dogs-card" aria-labelledby="my-dogs-title">
@@ -270,7 +333,14 @@ export default function Dashboard() {
                     onClick={() => handleSelectDog(dog.id)}
                     aria-pressed={isPrimary}
                   >
-                    <img src={getDogPortrait(dog.breed, dog.id)} alt="" className="dog-list-photo" />
+                    <DogPortrait
+                      breed={dog.breed}
+                      photoUrl={dog.photoUrl}
+                      avatarUrl={dog.avatar_url}
+                      photoKey={dog.breed_photo_key}
+                      alt=""
+                      className="dog-list-photo"
+                    />
                     <span className="dog-list-copy">
                       <strong>{dog.name}</strong>
                       <span>{dog.breed || "Mixed Breed"}</span>

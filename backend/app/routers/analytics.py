@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 log = logging.getLogger("caninesense.analytics")
 
 from .. import BEHAVIOR_MODEL_VERSION, MODEL_VERSION, SYNTH_MODEL_VERSION, models
+from ..config import DATA_DIR
 from ..db import get_db
 from ..deps import get_current_user
 from ..ml.evaluate import CANONICAL_6_CLASSES, evaluate_dog_independent_generalization
@@ -25,6 +26,43 @@ from ..services.inference import is_accuracy_target_met
 router = APIRouter(prefix="/api", tags=["analytics"])
 
 
+def _offline_benchmark_summary() -> dict | None:
+    metrics_path = DATA_DIR / "models" / "candidates" / "rf_candidate_metrics.json"
+    try:
+        artifact = json.loads(metrics_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, json.JSONDecodeError) as error:
+        log.warning("Could not read the offline validation benchmark: %s", error, exc_info=True)
+        return None
+
+    if not isinstance(artifact, dict):
+        log.warning("Offline validation benchmark metadata is not an object.")
+        return None
+    metrics = artifact.get("metrics")
+    if not isinstance(metrics, dict) or artifact.get("dog_independent_verified") is not True:
+        return None
+    try:
+        balanced_accuracy = float(metrics["balanced_accuracy"])
+        clip_count = int(metrics["n"])
+        dog_count = int(artifact["n_distinct_dogs"])
+    except (KeyError, TypeError, ValueError) as error:
+        log.warning("Offline validation benchmark metadata is incomplete: %s", error)
+        return None
+    if not 0.0 <= balanced_accuracy <= 1.0 or clip_count <= 0 or dog_count <= 0:
+        log.warning("Offline validation benchmark contains out-of-range values.")
+        return None
+    return {
+        "balanced_accuracy": balanced_accuracy,
+        "clip_count": clip_count,
+        "dog_count": dog_count,
+        "fold_count": 5,
+        "dog_disjoint": True,
+        "protocol": "5-fold StratifiedGroupKFold grouped by dog_id",
+    }
+
+
+@router.get("/analytics")
 @router.get("/analytics/summary")
 def summary(user: models.User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     rec_count = db.scalar(
@@ -90,6 +128,7 @@ def summary(user: models.User = Depends(get_current_user), db: Session = Depends
             "synth": SYNTH_MODEL_VERSION,
             "accuracy_target_met": is_accuracy_target_met(),
         },
+        "offline_benchmark": _offline_benchmark_summary(),
     }
 
 

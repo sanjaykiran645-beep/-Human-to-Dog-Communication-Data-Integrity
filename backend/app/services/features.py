@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import threading
 from typing import Any
 
 import librosa
@@ -10,6 +12,8 @@ import numpy as np
 from ..config import DATA_DIR, TARGET_SR
 
 _YAMNET_SESSION: Any = False  # False = not probed, None = unavailable
+_YAMNET_SESSION_LOCK = threading.Lock()
+log = logging.getLogger("caninesense.features")
 _CANINE_CORE_IDX = [69, 70, 71, 72, 73, 74, 75, 21, 34, 35, 40, 41, 117]
 _YAMNET_SUBSET_IDX = [
     0, 1, 21, 22, 24, 34, 35, 38, 39, 40, 41, 42,
@@ -24,26 +28,35 @@ def _get_yamnet_session() -> Any:
     global _YAMNET_SESSION
     if _YAMNET_SESSION is not False:
         return _YAMNET_SESSION
-    onnx_path = DATA_DIR / "models" / "pretrained" / "yamnet.onnx"
-    if not onnx_path.exists():
-        _YAMNET_SESSION = None
-        return None
-    try:
-        import onnxruntime as ort
+    with _YAMNET_SESSION_LOCK:
+        if _YAMNET_SESSION is not False:
+            return _YAMNET_SESSION
+        onnx_path = DATA_DIR / "models" / "pretrained" / "yamnet.onnx"
+        if not onnx_path.exists():
+            _YAMNET_SESSION = None
+            return None
+        try:
+            import onnxruntime as ort
 
-        opts = ort.SessionOptions()
-        opts.intra_op_num_threads = 1
-        opts.inter_op_num_threads = 1
-        opts.enable_cpu_mem_arena = False
-        opts.enable_mem_pattern = False
-        _YAMNET_SESSION = ort.InferenceSession(
-            str(onnx_path),
-            sess_options=opts,
-            providers=["CPUExecutionProvider"],
-        )
-    except Exception:
-        _YAMNET_SESSION = None
-    return _YAMNET_SESSION
+            opts = ort.SessionOptions()
+            opts.intra_op_num_threads = 1
+            opts.inter_op_num_threads = 1
+            opts.enable_cpu_mem_arena = False
+            opts.enable_mem_pattern = False
+            _YAMNET_SESSION = ort.InferenceSession(
+                str(onnx_path),
+                sess_options=opts,
+                providers=["CPUExecutionProvider"],
+            )
+        except Exception:
+            _YAMNET_SESSION = None
+            log.warning("YAMNet ONNX model could not be initialized", exc_info=True)
+        return _YAMNET_SESSION
+
+
+def initialize_feature_models() -> None:
+    """Initialize optional feature-extraction models once, before serving requests."""
+    _get_yamnet_session()
 
 
 def trim_active_window_16k(y: np.ndarray, sr: int) -> np.ndarray:

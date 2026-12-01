@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
-import { api } from "../api";
+import type { ChangeEvent, FormEvent } from "react";
+import { api, apiCached } from "../api";
 import type { Dog } from "../api";
-import { getDogPortrait } from "../utils/dogAvatars";
+import DogPortrait from "../components/DogPortrait";
+import { deleteLocalDogPhoto, saveLocalDogPhoto } from "../localMedia";
 
 const POPULAR_BREEDS = [
   "Golden Retriever",
@@ -24,6 +25,8 @@ export default function Dogs() {
   const [sex, setSex] = useState<"male" | "female">("male");
   const [age, setAge] = useState("");
   const [weight, setWeight] = useState("");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
@@ -38,18 +41,49 @@ export default function Dogs() {
   }
 
   useEffect(() => {
-    let cancelled = false;
-    api<Dog[]>("/api/dogs")
+    if (!photoPreviewUrl) return undefined;
+    return () => URL.revokeObjectURL(photoPreviewUrl);
+  }, [photoPreviewUrl]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiCached<Dog[]>("/api/dogs", { signal: controller.signal, ttlMs: 10_000 })
       .then((list) => {
-        if (!cancelled) setDogs(list || []);
+        if (!controller.signal.aborted) setDogs(list || []);
       })
       .catch((e: any) => {
-        if (!cancelled) setErr(e.message);
+        if (!controller.signal.aborted && e?.name !== "AbortError") setErr(e.message);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, []);
+
+  function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0] || null;
+    setErr(null);
+    if (!file) {
+      setPhotoFile(null);
+      setPhotoPreviewUrl(null);
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setPhotoFile(null);
+      setPhotoPreviewUrl(null);
+      setErr("Choose a JPEG, PNG, or WebP dog photo.");
+      event.currentTarget.value = "";
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setPhotoFile(null);
+      setPhotoPreviewUrl(null);
+      setErr("Dog photos must be 8 MB or smaller.");
+      event.currentTarget.value = "";
+      return;
+    }
+    setPhotoFile(file);
+    setPhotoPreviewUrl(URL.createObjectURL(file));
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -57,8 +91,14 @@ export default function Dogs() {
     setErr(null);
     setSavedMsg(null);
     setBusy(true);
+    let photoKey: string | null = null;
+    let dogCreated = false;
     try {
-      await api<Dog>("/api/dogs", {
+      if (photoFile) {
+        photoKey = `dog-photo-${crypto.randomUUID()}`;
+        await saveLocalDogPhoto(photoKey, photoFile);
+      }
+      const created = await api<Dog>("/api/dogs", {
         method: "POST",
         body: JSON.stringify({
           name: name.trim(),
@@ -66,24 +106,50 @@ export default function Dogs() {
           sex,
           age_years: age ? Number(age) : null,
           weight_kg: weight ? Number(weight) : null,
+          breed_photo_key: photoKey,
         }),
       });
+      dogCreated = true;
+      localStorage.setItem("cs_active_dog_id", created.id);
       setName("");
       setBreed("");
       setAge("");
       setWeight("");
+      setPhotoFile(null);
+      setPhotoPreviewUrl(null);
       setSavedMsg("Dog profile saved to this private workspace.");
       await load();
     } catch (e: any) {
-      setErr(e.message);
+      const message = String(e?.message || "Could not save this dog profile.");
+      if (photoKey && !dogCreated) {
+        try {
+          await deleteLocalDogPhoto(photoKey);
+        } catch (cleanupError) {
+          setErr(`${message} The local photo could not be removed: ${String(cleanupError)}`);
+          return;
+        }
+      }
+      setErr(message);
     } finally {
       setBusy(false);
     }
   }
 
-  async function remove(id: string) {
+  async function remove(dog: Dog) {
     try {
-      await api(`/api/dogs/${id}`, { method: "DELETE" });
+      await api(`/api/dogs/${dog.id}`, { method: "DELETE" });
+      setDogs((current) => current.filter((entry) => entry.id !== dog.id));
+      if (localStorage.getItem("cs_active_dog_id") === dog.id) {
+        localStorage.removeItem("cs_active_dog_id");
+      }
+      if (dog.breed_photo_key) {
+        try {
+          await deleteLocalDogPhoto(dog.breed_photo_key);
+        } catch (photoError) {
+          setErr(`Dog profile deleted, but its local photo could not be removed: ${String(photoError)}`);
+          return;
+        }
+      }
       await load();
     } catch (e: any) {
       setErr(e.message);
@@ -166,6 +232,21 @@ export default function Dogs() {
           </div>
         </div>
 
+        <div className="row" style={{ gap: 14, alignItems: "center", flexWrap: "wrap" }}>
+          <DogPortrait
+            breed={breed}
+            photoUrl={photoPreviewUrl}
+            alt={photoFile ? `${name || "Dog"} uploaded photo preview` : `${breed || "Default"} breed portrait preview`}
+            className="pet-avatar-lg"
+            loading="eager"
+          />
+          <div className="field" style={{ flex: "1 1 220px", minWidth: 0 }}>
+            <label htmlFor="dog-photo">Custom dog photo (optional)</label>
+            <input id="dog-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
+            <span className="tiny">JPEG, PNG, or WebP · up to 8 MB · stored locally on this device</span>
+          </div>
+        </div>
+
         <div className="grid-2" style={{ gap: 12 }}>
           <div className="field">
             <label>Age in Years (Optional)</label>
@@ -207,9 +288,12 @@ export default function Dogs() {
                   }}
                 >
                   <div className="row" style={{ gap: 12, alignItems: "center", minWidth: 0, flex: "1 1 180px" }}>
-                    <img
-                      src={getDogPortrait(d.breed, d.id)}
-                      alt={d.name}
+                    <DogPortrait
+                      breed={d.breed}
+                      photoUrl={d.photoUrl}
+                      avatarUrl={d.avatar_url}
+                      photoKey={d.breed_photo_key}
+                      alt={`${d.name} portrait`}
                       className="pet-avatar-lg"
                     />
                     <div style={{ minWidth: 0 }}>
@@ -233,7 +317,7 @@ export default function Dogs() {
                       </div>
                     </div>
                   </div>
-                  <button className="btn btn-danger btn-sm" onClick={() => remove(d.id)}>Delete</button>
+                  <button className="btn btn-danger btn-sm" onClick={() => remove(d)}>Delete</button>
                 </div>
               );
             })}

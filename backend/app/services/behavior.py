@@ -49,7 +49,14 @@ def estimate_behavior(
     f0_cv = float(features.get("f0_cv") or 0.0)
     dur = float(features.get("duration") or 0.0)
 
-    arousal = _arousal(rms, onset, f0, f0_cv, dur)
+    quality_factor = classification.get("quality_factor")
+    try:
+        quality_factor = float(quality_factor) if quality_factor is not None else 1.0
+    except (TypeError, ValueError):
+        quality_factor = 1.0
+    if not 0.0 <= quality_factor <= 1.0:
+        quality_factor = 1.0
+    arousal = _arousal(rms, onset, f0, f0_cv, dur) * quality_factor
     arousal_label = "high" if arousal >= 0.66 else "moderate" if arousal >= 0.33 else "low"
     dimensions = acoustic_dimensions(features)
     calibration = profile_calibration(dog, features)
@@ -65,6 +72,8 @@ def estimate_behavior(
             "valence_label": "undetermined",
             "arousal": round(arousal, 3),
             "arousal_label": arousal_label,
+            "arousal_basis": "Acoustic-feature heuristic adjusted by the signal-quality factor; not an emotion probability.",
+            "valence_basis": "Undetermined: no calibrated behavioral model supports a valence estimate.",
             "body_language_cues": ["Observe posture, ears, tail, gaze, and distance from the trigger"],
             "owner_guidance": "No behavior is inferred yet. Observe the situation and body language before acting.",
             "veterinary_guidance": "Consult a veterinarian for pain, breathing difficulty, collapse, or persistent unusual vocalization.",
@@ -109,6 +118,8 @@ def estimate_behavior(
         "valence_label": valence_label,
         "arousal": round(arousal, 3),
         "arousal_label": arousal_label,
+        "arousal_basis": "Acoustic-feature heuristic adjusted by the signal-quality factor; not an emotion probability.",
+        "valence_basis": "Context guidance prior; not a calibrated acoustic emotion probability.",
         "body_language_cues": guidance.get("body_language_cues", []),
         "owner_guidance": guidance.get("owner_guidance", ""),
         "veterinary_guidance": guidance.get("veterinary_guidance", ""),

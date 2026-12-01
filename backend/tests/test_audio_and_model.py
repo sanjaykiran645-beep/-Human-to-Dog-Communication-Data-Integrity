@@ -194,6 +194,9 @@ def test_analyze_endpoint_real_inference_and_media(client, user_a, tmp_path):
     assert "analysis" in body
     analysis = body["analysis"]
     assert analysis["model_version"]
+    assert analysis["confidence_basis"]
+    assert 0.0 <= analysis["quality_factor"] <= 1.0
+    assert analysis["model_probability"] is None or 0.0 <= analysis["model_probability"] <= 1.0
     assert analysis["scientific_validation_status"] == "unvalidated_heuristic"
     assert analysis["vocalization"] in {
         "bark",
@@ -221,6 +224,34 @@ def test_analyze_endpoint_real_inference_and_media(client, user_a, tmp_path):
 
     health = client.get("/api/health").json()
     assert health["accuracy_target_met"] is is_accuracy_target_met()
+    assert health["model_artifact_status"] in {"Loaded", "Fallback"}
+    assert health["active_model"]
+    assert health["inference_latency_ms"] is None or health["inference_latency_ms"] >= 0
+    assert health["inference_count"] >= 0
+
+
+def test_inference_runtime_latency_is_measured(monkeypatch):
+    import time
+    import app.services.inference as inference
+
+    class TimedModel:
+        name = "timed-test-model"
+
+        def predict(self, features, quality=None):
+            time.sleep(0.002)
+            return {"vocalization": "bark"}
+
+    monkeypatch.setattr(inference, "PRODUCTION", TimedModel())
+    inference.reset_inference_runtime_metrics()
+    try:
+        assert inference.predict_vocalization({})["vocalization"] == "bark"
+        metrics = inference.get_inference_runtime_metrics()
+        assert metrics["model_artifact_status"] == "Loaded"
+        assert metrics["active_model"] == "timed-test-model"
+        assert metrics["inference_count"] == 1
+        assert metrics["inference_latency_ms"] >= 2.0
+    finally:
+        inference.reset_inference_runtime_metrics()
 
 
 def test_unsupported_upload(client, user_a, tmp_path):
@@ -240,8 +271,13 @@ def test_high_freq_toy_squeak_classified_other():
     t = np.arange(int(sr * 0.9)) / sr
     y = (0.35 * np.sin(2 * np.pi * 4200 * t) + 0.25 * np.sin(2 * np.pi * 6400 * t)).astype(np.float32)
     feats = extract_features(y, sr)
-    result = classify(feats, {"status": "ok"})
+    clean = classify(feats, {"status": "ok", "snr_db": 30.0, "clipping_ratio": 0.0})
+    poor = classify(feats, {"status": "poor", "snr_db": 0.0, "clipping_ratio": 0.1})
+    result = clean
     assert result["vocalization"] == "other"
+    assert poor["quality_factor"] < clean["quality_factor"]
+    assert poor["model_probability"] == clean["model_probability"]
+    assert poor["confidence"] < clean["confidence"]
 
 
 def test_long_bark_train_not_howl():

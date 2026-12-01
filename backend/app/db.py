@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import Generator
 import logging
 
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import DATABASE_URL, DB_BACKEND, DB_PATH
@@ -54,6 +55,8 @@ _MIGRATIONS: tuple[tuple[str, str], ...] = (
     ("004_phase14_persistence_and_dr", "Provider-independent DATABASE_URL engine abstraction, backup retention, DR verification"),
     ("005_phase15_migration_readiness", "Object-storage adapter interface, PostgreSQL DDL compatibility verification, Phase 15 health telemetry"),
     ("006_remediation_schema_and_fk_integrity", "Relational blind listening submissions, durable JWT revocation table, and FK constraints on observer/adjudicator user IDs"),
+    ("007_dog_profile_photos", "Dog avatar URL and breed photo key profile fields"),
+    ("008_analysis_confidence_provenance", "Persist model probability and signal-quality-adjusted confidence provenance"),
 )
 
 LATEST_MIGRATION_VERSION = _MIGRATIONS[-1][0]
@@ -75,10 +78,20 @@ def apply_migrations() -> None:
 
     with SessionLocal() as session:
         applied = {m.version for m in session.query(models.SchemaMigration).all()}
-        for version, desc in _MIGRATIONS:
-            if version not in applied:
-                session.add(models.SchemaMigration(version=version, description=desc))
-        session.commit()
+        pending = [(version, desc) for version, desc in _MIGRATIONS if version not in applied]
+        if not pending:
+            return
+        session.add_all(
+            models.SchemaMigration(version=version, description=desc)
+            for version, desc in pending
+        )
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            applied = {m.version for m in session.query(models.SchemaMigration).all()}
+            if any(version not in applied for version, _ in _MIGRATIONS):
+                raise
 
 
 def _ensure_sqlite_remediation_fks() -> None:
@@ -115,6 +128,40 @@ def _ensure_sqlite_remediation_fks() -> None:
             conn.execute(text("PRAGMA foreign_keys=ON"))
 
 
+def _ensure_columns(table: str, additions: tuple[tuple[str, str], ...]) -> None:
+    dialect = engine.dialect.name
+    for name, sql_type in additions:
+        try:
+            with engine.begin() as conn:
+                columns = {column["name"] for column in inspect(conn).get_columns(table)}
+                if name in columns:
+                    continue
+                if dialect == "postgresql":
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {name} {sql_type}"))
+                else:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}"))
+        except OperationalError as exc:
+            if dialect != "sqlite" or "duplicate column name" not in str(exc).lower():
+                raise
+
+
+def _ensure_dog_photo_columns() -> None:
+    """Add profile photo fields to databases created before migration 007."""
+    _ensure_columns("dogs", (("avatar_url", "VARCHAR(2048)"), ("breed_photo_key", "VARCHAR(200)")))
+
+
+def _ensure_analysis_confidence_columns() -> None:
+    """Add inference provenance fields to databases created before migration 008."""
+    _ensure_columns(
+        "analyses",
+        (
+            ("model_probability", "FLOAT"),
+            ("quality_factor", "FLOAT"),
+            ("confidence_basis", "VARCHAR(100)"),
+        ),
+    )
+
+
 def init_db() -> None:
     from . import models  # noqa: F401
 
@@ -126,6 +173,8 @@ def init_db() -> None:
         # Handle concurrent worker startup on SQLite where table is created in parallel
         if "already exists" not in str(e).lower():
             raise
+    _ensure_dog_photo_columns()
+    _ensure_analysis_confidence_columns()
     _ensure_sqlite_remediation_fks()
     if _IS_SQLITE:
         with engine.connect() as conn:

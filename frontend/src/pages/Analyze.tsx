@@ -6,7 +6,7 @@ const ResultView = lazy(() => import('../components/ResultView'));
 
 const SpectrogramViewer = React.lazy(() => import('../components/SpectrogramViewer'));
 
-import { api } from "../api";
+import { api, apiCached } from "../api";
 import type { Dog } from "../api";
 import AudioPlayer from "../components/AudioPlayer";
 
@@ -60,18 +60,25 @@ export default function Analyze() {
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const analysisControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    api<Dog[]>("/api/dogs")
+    const controller = new AbortController();
+    apiCached<Dog[]>("/api/dogs", { signal: controller.signal, ttlMs: 10_000 })
       .then((list) => {
+        if (controller.signal.aborted) return;
         setDogs(list || []);
         if (list && list.length > 0) setDogId(list[0].id);
       })
       .catch((e: any) => {
-        setErr(String(e?.message || "Failed to load companion profiles."));
+        if (!controller.signal.aborted && e?.name !== "AbortError") {
+          setErr(String(e?.message || "Failed to load companion profiles."));
+        }
       });
 
     return () => {
+      controller.abort();
+      analysisControllerRef.current?.abort();
       if (timerRef.current) window.clearInterval(timerRef.current);
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
@@ -82,39 +89,44 @@ export default function Analyze() {
     if (mode === "mic") setProcessingMic(true);
     else setUploadingFile(true);
 
+    analysisControllerRef.current?.abort();
+    const controller = new AbortController();
+    analysisControllerRef.current = controller;
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 180000);
+
     try {
       if (localAudioUrl) URL.revokeObjectURL(localAudioUrl);
       setLocalAudioUrl(URL.createObjectURL(file));
 
-      const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 180000);
-      try {
-        const fd = new FormData();
-        const fallbackName =
-          mode === "mic" ? `mic-recording.${extensionForMime(file.type)}` : "recording.wav";
-        fd.append("file", file, (file as File).name || fallbackName);
-        if (dogId) fd.append("dog_id", dogId);
-        fd.append("source", mode === "mic" ? "microphone" : "upload");
+      const fd = new FormData();
+      const fallbackName =
+        mode === "mic" ? `mic-recording.${extensionForMime(file.type)}` : "recording.wav";
+      fd.append("file", file, (file as File).name || fallbackName);
+      if (dogId) fd.append("dog_id", dogId);
+      fd.append("source", mode === "mic" ? "microphone" : "upload");
 
-        const serverData = await api<any>("/api/recordings/analyze", {
-          method: "POST",
-          body: fd,
-          signal: controller.signal,
-        });
-        window.clearTimeout(timeoutId);
-        setRecResult(serverData);
-      } catch (e: any) {
-        window.clearTimeout(timeoutId);
-        if (e?.name === "AbortError") {
-          throw new Error("Audio analysis timed out. Please retry with a shorter clip.");
-        }
-        throw e;
-      }
+      const serverData = await api<any>("/api/recordings/analyze", {
+        method: "POST",
+        body: fd,
+        signal: controller.signal,
+      });
+      if (!controller.signal.aborted) setRecResult(serverData);
     } catch (e: any) {
-      setErr(String(e?.message || "Could not analyze audio."));
+      if (controller.signal.aborted && !timedOut) return;
+      setErr(timedOut || e?.name === "AbortError"
+        ? "Audio analysis timed out. Please retry with a shorter clip."
+        : String(e?.message || "Could not analyze audio."));
     } finally {
-      setProcessingMic(false);
-      setUploadingFile(false);
+      window.clearTimeout(timeoutId);
+      if (analysisControllerRef.current === controller) analysisControllerRef.current = null;
+      if (!controller.signal.aborted || timedOut) {
+        setProcessingMic(false);
+        setUploadingFile(false);
+      }
     }
   }
 

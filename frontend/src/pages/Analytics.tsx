@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, historyCacheKey } from "../api";
+import { api, apiCached, historyCacheKey } from "../api";
 import type { Dog } from "../api";
 
 export default function Analytics() {
@@ -11,14 +11,14 @@ export default function Analytics() {
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     Promise.all([
-      api<Dog[]>("/api/dogs"),
-      api<any[]>("/api/recordings"),
-      api<any[]>("/api/communicate"),
+      apiCached<Dog[]>("/api/dogs", { signal: controller.signal, ttlMs: 10_000 }),
+      api<any[]>("/api/recordings", { signal: controller.signal }),
+      api<any[]>("/api/communicate", { signal: controller.signal }),
     ])
       .then(([d, r, c]) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         const cached: any[] = JSON.parse(localStorage.getItem(historyCacheKey()) || "[]");
         const localRecs = cached.filter((x: any) => x?.unsynced_local_fallback === true);
         const seen = new Set<string>();
@@ -35,13 +35,15 @@ export default function Analytics() {
         setErr(null);
       })
       .catch((e: any) => {
-        if (!cancelled) setErr(String(e?.message || "Failed to load analytics data."));
+        if (!controller.signal.aborted && e?.name !== "AbortError") {
+          setErr(String(e?.message || "Failed to load analytics data."));
+        }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [reloadTick]);
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 class RegisterIn(BaseModel):
@@ -54,6 +54,8 @@ class DogIn(BaseModel):
     age_years: float | None = Field(default=None, ge=0, le=40)
     weight_kg: float | None = Field(default=None, ge=0.2, le=120)
     notes: str | None = Field(default=None, max_length=2000)
+    avatar_url: str | None = Field(default=None, max_length=2048)
+    breed_photo_key: str | None = Field(default=None, max_length=200)
 
     @field_validator("name")
     @classmethod
@@ -74,6 +76,43 @@ class DogIn(BaseModel):
         return v
 
 
+class DogPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    breed: str | None = Field(default=None, max_length=80)
+    sex: str | None = Field(default=None, max_length=16)
+    age_years: float | None = Field(default=None, ge=0, le=40)
+    weight_kg: float | None = Field(default=None, ge=0.2, le=120)
+    notes: str | None = Field(default=None, max_length=2000)
+    avatar_url: str | None = Field(default=None, max_length=2048)
+    breed_photo_key: str | None = Field(default=None, max_length=200)
+
+    @field_validator("name")
+    @classmethod
+    def strip_patch_name(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip()
+        if not v:
+            raise ValueError("name required")
+        return v
+
+    @field_validator("sex")
+    @classmethod
+    def patch_sex_ok(cls, v: str | None) -> str | None:
+        if v is None or v == "":
+            return None
+        v = v.lower().strip()
+        if v not in {"female", "male", "unknown"}:
+            raise ValueError("sex must be female, male, or unknown")
+        return v
+
+    @model_validator(mode="after")
+    def name_cannot_be_null(self) -> DogPatch:
+        if "name" in self.model_fields_set and self.name is None:
+            raise ValueError("name cannot be null")
+        return self
+
+
 class DogOut(BaseModel):
     id: str
     user_id: str
@@ -83,6 +122,8 @@ class DogOut(BaseModel):
     age_years: float | None
     weight_kg: float | None
     notes: str | None
+    avatar_url: str | None
+    breed_photo_key: str | None
     created_at: datetime
 
     model_config = {"from_attributes": True}

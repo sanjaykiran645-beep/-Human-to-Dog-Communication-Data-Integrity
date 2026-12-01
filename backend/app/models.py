@@ -48,6 +48,8 @@ class Dog(Base):
     age_years: Mapped[float | None] = mapped_column(Float, nullable=True)
     weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    avatar_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    breed_photo_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     owner: Mapped[User] = relationship(back_populates="dogs")
@@ -91,6 +93,9 @@ class Analysis(Base):
     behavior_model_version: Mapped[str] = mapped_column(String(80), nullable=False)
     vocalization: Mapped[str] = mapped_column(String(32), nullable=False)
     confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    model_probability: Mapped[float | None] = mapped_column(Float, nullable=True)
+    quality_factor: Mapped[float | None] = mapped_column(Float, nullable=True)
+    confidence_basis: Mapped[str | None] = mapped_column(String(100), nullable=True)
     abstained: Mapped[bool] = mapped_column(Boolean, default=False)
     probabilities_json: Mapped[str] = mapped_column(Text, nullable=False)
     alternatives_json: Mapped[str] = mapped_column(Text, nullable=False)

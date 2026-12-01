@@ -71,6 +71,8 @@ def _dog_profile_summary(dog: models.Dog | None, intel: dict | None = None) -> d
         "name": dog.name if dog else "Active Companion",
         "breed": resolved.get("canonical_breed") or (dog.breed if dog and dog.breed else "Canine"),
         "sex": (dog.sex if dog and dog.sex else "unknown"),
+        "avatar_url": dog.avatar_url if dog else None,
+        "breed_photo_key": dog.breed_photo_key if dog else None,
         "intelligence_tier": resolved.get("intelligence_tier"),
         "intelligence_rank": resolved.get("intelligence_rank"),
         "temperament": ", ".join((resolved.get("temperament") or [])[:4]),
@@ -122,6 +124,9 @@ def _serialize_analysis(a: models.Analysis) -> dict:
         "behavior_model_version": a.behavior_model_version,
         "vocalization": a.vocalization,
         "confidence": a.confidence,
+        "model_probability": a.model_probability,
+        "quality_factor": a.quality_factor,
+        "confidence_basis": a.confidence_basis or "legacy_unvalidated",
         "abstained": a.abstained,
         "probabilities": json.loads(a.probabilities_json or "{}"),
         "alternatives": json.loads(a.alternatives_json or "[]"),
@@ -129,7 +134,11 @@ def _serialize_analysis(a: models.Analysis) -> dict:
         "behavior": behavior,
         "explanation": json.loads(a.explanation_json or "{}"),
         "limitations": json.loads(a.limitations_json or "[]"),
-        "scientific_validation_status": "unvalidated_heuristic",
+        "scientific_validation_status": (
+            "promoted_supervised_candidate"
+            if a.confidence_basis == "supervised_model_probability_adjusted_for_signal_quality"
+            else "unvalidated_heuristic"
+        ),
         "created_at": a.created_at.isoformat() if a.created_at else None,
     }
     if isinstance(behavior, dict) and behavior.get("scenario"):
@@ -302,6 +311,9 @@ def _analyze_impl(upload: UploadFile, dog_id: str | None, source: str, user: mod
             behavior_model_version=result["behavior"].get("model_version", BEHAVIOR_MODEL_VERSION),
             vocalization=clf["vocalization"],
             confidence=float(clf["confidence"]),
+            model_probability=clf.get("model_probability"),
+            quality_factor=clf.get("quality_factor"),
+            confidence_basis=clf.get("confidence_basis", "unvalidated_heuristic"),
             abstained=bool(clf["abstained"]),
             probabilities_json=json.dumps(clf.get("probabilities") or {}),
             alternatives_json=json.dumps(clf.get("alternatives") or []),

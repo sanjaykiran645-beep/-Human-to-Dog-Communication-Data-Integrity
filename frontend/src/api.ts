@@ -2,10 +2,34 @@ export type Dog = {
   id: string;
   name: string;
   breed?: string | null;
+  photoUrl?: string | null;
+  avatar_url?: string | null;
+  breed_photo_key?: string | null;
   sex?: string | null;
   age_years?: number | null;
   weight_kg?: number | null;
   notes?: string | null;
+};
+
+export type BackendHealth = {
+  status?: string;
+  model_artifact_status?: "Loaded" | "Fallback" | string;
+  active_model?: string | null;
+  inference_latency_ms?: number | null;
+  inference_count?: number;
+};
+
+export type OfflineBenchmark = {
+  balanced_accuracy: number;
+  clip_count: number;
+  dog_count: number;
+  fold_count: number;
+  dog_disjoint: boolean;
+  protocol: string;
+};
+
+export type WorkspaceAnalytics = {
+  offline_benchmark?: OfflineBenchmark | null;
 };
 
 export type StudyParticipant = {
@@ -168,6 +192,15 @@ migrateLocalWorkspace();
 const DEFAULT_PROD_API = "https://caninesense-backend.onrender.com";
 const ANALYZE_TIMEOUT_MS = 180_000;
 const STANDARD_TIMEOUT_MS = 45_000;
+type CachedRead = { expiresAt: number; value: unknown };
+type InFlightRead = {
+  controller: AbortController;
+  promise: Promise<unknown>;
+  subscribers: number;
+  settled: boolean;
+};
+const apiReadCache = new Map<string, CachedRead>();
+const inFlightReads = new Map<string, InFlightRead>();
 
 export function resolveApiBase(): string {
   const configured = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
@@ -270,6 +303,7 @@ function combineSignals(timeoutMs: number, externalSignal?: AbortSignal | null):
 
 export async function api<T>(path: string, init: RequestInit = {}, timeoutMs?: number): Promise<T> {
   const isAnalyze = path.includes("/recordings/analyze") || path.includes("/recordings/quick-analyze");
+  const method = (init.method || "GET").toUpperCase();
   const effectiveTimeout = timeoutMs ?? (isAnalyze ? ANALYZE_TIMEOUT_MS : STANDARD_TIMEOUT_MS);
   const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
   const headers = buildAuthHeaders(init.headers, isFormData);
@@ -300,6 +334,13 @@ export async function api<T>(path: string, init: RequestInit = {}, timeoutMs?: n
       }
       throw new Error(detail);
     }
+    if (method !== "GET") {
+      if (path.startsWith("/api/dogs")) invalidateCachedApiPath("/api/dogs");
+      if (path.includes("/recordings/analyze") || path.includes("/recordings/quick-analyze")) {
+        invalidateCachedApiPath("/api/health");
+        invalidateCachedApiPath("/api/analytics");
+      }
+    }
     if (res.status === 204) {
       return undefined as T;
     }
@@ -324,7 +365,103 @@ export async function api<T>(path: string, init: RequestInit = {}, timeoutMs?: n
   }
 }
 
-export async function mediaUrl(path: string): Promise<string> {
+function apiReadKey(path: string): string {
+  return `${getOrCreateWorkspaceKey()}|${API_BASE}${path}`;
+}
+
+function invalidateCachedApiPath(path: string) {
+  const suffix = `|${API_BASE}${path}`;
+  for (const key of apiReadCache.keys()) {
+    if (key.endsWith(suffix)) apiReadCache.delete(key);
+  }
+  for (const [key, entry] of inFlightReads) {
+    if (!key.endsWith(suffix)) continue;
+    inFlightReads.delete(key);
+    entry.controller.abort();
+  }
+}
+
+function abortError(): Error {
+  const error = new Error("The request was cancelled because its consumer was removed.");
+  error.name = "AbortError";
+  return error;
+}
+
+export function apiCached<T>(
+  path: string,
+  options: { signal?: AbortSignal; ttlMs?: number } = {},
+): Promise<T> {
+  const { signal, ttlMs = 5_000 } = options;
+  if (signal?.aborted) return Promise.reject(abortError());
+
+  const key = apiReadKey(path);
+  const cached = apiReadCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.value as T);
+  if (cached) apiReadCache.delete(key);
+
+  let entry = inFlightReads.get(key);
+  if (entry?.controller.signal.aborted) {
+    inFlightReads.delete(key);
+    entry = undefined;
+  }
+  if (!entry) {
+    const controller = new AbortController();
+    const nextEntry: InFlightRead = {
+      controller,
+      promise: Promise.resolve(undefined),
+      subscribers: 0,
+      settled: false,
+    };
+    nextEntry.promise = api<unknown>(path, { signal: controller.signal }).then((value) => {
+      if (ttlMs > 0) apiReadCache.set(key, { value, expiresAt: Date.now() + ttlMs });
+      return value;
+    }).finally(() => {
+      nextEntry.settled = true;
+      if (inFlightReads.get(key) === nextEntry) inFlightReads.delete(key);
+    });
+    inFlightReads.set(key, nextEntry);
+    entry = nextEntry;
+  }
+
+  const sharedEntry = entry;
+  return new Promise<T>((resolve, reject) => {
+    let subscribed = true;
+    sharedEntry.subscribers += 1;
+    const release = () => {
+      if (!subscribed) return;
+      subscribed = false;
+      signal?.removeEventListener("abort", onAbort);
+      sharedEntry.subscribers -= 1;
+      if (!sharedEntry.subscribers && !sharedEntry.settled) {
+        if (inFlightReads.get(key) === sharedEntry) inFlightReads.delete(key);
+        sharedEntry.controller.abort();
+      }
+    };
+    const onAbort = () => {
+      release();
+      reject(abortError());
+    };
+    if (signal?.aborted) {
+      onAbort();
+      return;
+    }
+    signal?.addEventListener("abort", onAbort, { once: true });
+    sharedEntry.promise.then(
+      (value) => {
+        if (!subscribed) return;
+        release();
+        resolve(value as T);
+      },
+      (error: unknown) => {
+        if (!subscribed) return;
+        release();
+        reject(error);
+      },
+    );
+  });
+}
+
+export async function mediaUrl(path: string, externalSignal?: AbortSignal): Promise<string> {
   if (!path) throw new Error("Empty media path");
   if (path.startsWith("blob:") || path.startsWith("data:")) {
     return path;
@@ -335,7 +472,7 @@ export async function mediaUrl(path: string): Promise<string> {
   }
   const url = isAbsolute ? path : `${API_BASE}${path}`;
   const headers = buildAuthHeaders(undefined, true);
-  const { signal, cleanup } = combineSignals(STANDARD_TIMEOUT_MS);
+  const { signal, cleanup } = combineSignals(STANDARD_TIMEOUT_MS, externalSignal);
   try {
     const res = await fetch(url, { headers, signal });
     if (!res.ok) {
@@ -348,26 +485,23 @@ export async function mediaUrl(path: string): Promise<string> {
   }
 }
 
-export async function warmupBackend(onSlowWakeup?: (waking: boolean) => void): Promise<boolean> {
+export async function warmupBackend(
+  onSlowWakeup?: (waking: boolean) => void,
+  signal?: AbortSignal,
+): Promise<boolean> {
   let slowTimer: number | null = null;
   if (onSlowWakeup) {
     slowTimer = window.setTimeout(() => {
-      onSlowWakeup(true);
+      if (!signal?.aborted) onSlowWakeup(true);
     }, 3000);
   }
-  const { signal, cleanup } = combineSignals(STANDARD_TIMEOUT_MS);
   try {
-    const res = await fetch(`${API_BASE}/api/health`, {
-      method: "GET",
-      headers: buildAuthHeaders(undefined, true),
-      signal,
-    });
-    return res.ok;
+    await apiCached<unknown>("/api/health", { signal, ttlMs: 5_000 });
+    return true;
   } catch {
     return false;
   } finally {
     if (slowTimer !== null) window.clearTimeout(slowTimer);
-    onSlowWakeup?.(false);
-    cleanup();
+    if (!signal?.aborted) onSlowWakeup?.(false);
   }
 }

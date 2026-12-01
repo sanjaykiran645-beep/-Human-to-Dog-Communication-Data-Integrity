@@ -12,11 +12,11 @@ export default function History() {
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     (async () => {
       try {
-        const serverRecs = await api<any[]>("/api/recordings");
-        if (cancelled) return;
+        const serverRecs = await api<any[]>("/api/recordings", { signal: controller.signal });
+        if (controller.signal.aborted) return;
         const cacheKey = historyCacheKey();
         const cached: any[] = JSON.parse(localStorage.getItem(cacheKey) || "[]");
         const localRecs = cached.filter((x: any) => x?.unsynced_local_fallback === true);
@@ -32,15 +32,15 @@ export default function History() {
         setItems(merged);
         setErr(null);
       } catch (e: any) {
-        if (!cancelled) {
+        if (!controller.signal.aborted && e?.name !== "AbortError") {
           setErr(String(e?.message || "Failed to load saved recordings."));
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     })();
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [reloadTick]);
 
@@ -149,6 +149,7 @@ export default function History() {
                 "No acoustic interpretation was produced for this recording.";
               const f0 = Number(a.features?.f0_mean);
               const processedPath = r.media_urls?.processed || (r.id ? `/api/recordings/${r.id}/media/processed` : null);
+              const dog = r.dog_profile;
 
               return (
                 <div
@@ -196,7 +197,7 @@ export default function History() {
                   <div style={{ fontWeight: 700, fontSize: 17, marginTop: 10, overflowWrap: "anywhere", wordBreak: "break-word" }}>{spoken}</div>
                   <div className="muted" style={{ fontSize: 13, marginTop: 4, overflowWrap: "anywhere", wordBreak: "break-word" }}>{why}</div>
                   <div style={{ marginTop: 12 }}>
-                    <BehaviorSummary behavior={a.behavior} features={a.features} />
+                    <BehaviorSummary behavior={a.behavior} features={a.features} dog={dog || null} />
                   </div>
 
                   {processedPath && (

@@ -1,8 +1,9 @@
-// CanineSense AI - Safe PWA Service Worker (v2)
-// Strictly caches only immutable static shell assets (CSS, JS, branding icon).
+// CanineSense AI - Safe PWA Service Worker (v4)
+// Never caches JavaScript chunks; content-hashed assets remain safe to cache.
 // NEVER caches private recordings, user data, or /api requests.
 
-const CACHE_NAME = "caninesense-shell-v3";
+const CACHE_PREFIX = "caninesense-shell-";
+const CACHE_NAME = `${CACHE_PREFIX}v4`;
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -15,7 +16,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys.map((key) => {
-            if (key !== CACHE_NAME) {
+            if (key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME) {
               return caches.delete(key);
             }
           })
@@ -33,25 +34,34 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2. Navigation / SPA shell requests - Network-first (no HTTP cache) so deployments update immediately
+  // 2. Never retain HTML; a stale shell can reference chunks removed by a rebuild.
   if (event.request.mode === "navigate" || url.pathname.endsWith("/index.html")) {
     event.respondWith(
       fetch(event.request, { cache: "no-store" }).catch(() => {
-        return caches.match(event.request);
+        return new Response("CanineSense AI is unavailable offline.", {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+        });
       })
     );
     return;
   }
 
-  // 3. Content-hashed static assets (assets/*) - Cache first, network fallback
+  // 3. Script/module requests must always reach the current deployment.
+  if (event.request.destination === "script" || /\.(?:m?js|tsx?)$/i.test(url.pathname)) {
+    event.respondWith(fetch(event.request, { cache: "no-store" }));
+    return;
+  }
+
+  // 4. Content-hashed non-script assets (styles, images, fonts) may use cache-first.
   if (url.pathname.includes("/assets/")) {
     event.respondWith(
-      caches.match(event.request).then((cached) => {
+      caches.open(CACHE_NAME).then((cache) => cache.match(event.request)).then((cached) => {
         if (cached) return cached;
         return fetch(event.request).then((response) => {
           if (response && response.status === 200) {
             const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            void caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }
           return response;
         });
@@ -60,10 +70,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 4. Default - Network first with cache fallback
+  // 5. Other public resources use network-first without saving dynamic data.
   event.respondWith(
-    fetch(event.request).catch(() => {
-      return caches.match(event.request);
+    fetch(event.request).catch(async () => {
+      const cached = await caches.open(CACHE_NAME).then((cache) => cache.match(event.request));
+      return cached || new Response("This resource is unavailable offline.", {
+        status: 503,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
     })
   );
 });

@@ -2,42 +2,17 @@
 
 from __future__ import annotations
 
-import base64
 import io
-import json
 import os
-import struct
-import time
-from datetime import datetime, timedelta, timezone
+import uuid
 from pathlib import Path
 
-import pytest
-
-# Skip tests dependent on removed auth routes
-pytestmark = pytest.mark.skip(reason="Auth routes removed in zero-login architecture")
-import jwt
 import numpy as np
 import soundfile as sf
 
-from app import security
 from app.services import breed_intelligence as breed_intel_mod
 from app.services.synthesis import _two_pole_resonator
 from tests.conftest import auth_header, write_bursts
-
-# Skip entire file as auth routes removed
-pytestmark = pytest.mark.skip(reason="Auth routes removed in zero-login architecture")
-
-def _b64url(data: bytes) -> str:
-    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
-
-
-def _build_corrupt_1gb_wav_64b() -> bytes:
-    """Construct a 64-byte RIFF/WAVE header claiming a 1 GiB data payload."""
-    riff = b"RIFF" + struct.pack("<I", 0x40000024) + b"WAVE"
-    fmt = b"fmt " + struct.pack("<IHHIIHH", 16, 1, 1, 16000, 32000, 2, 16)
-    data_hdr = b"data" + struct.pack("<I", 1024**3)
-    payload = riff + fmt + data_hdr
-    return (payload + b"\x00" * 64)[:64]
 
 
 def _write_clean_harmonic_wav(path: Path, sr: int = 22050, dur: float = 1.2, f0: float = 340.0) -> Path:
@@ -58,10 +33,16 @@ def _write_noisy_burst_wav(path: Path, sr: int = 22050, dur: float = 1.2) -> Pat
 
 
 def test_audio_upload_security_and_fuzzing(client, user_a):
+    import struct
+
+    riff = b"RIFF" + struct.pack("<I", 0x40000024) + b"WAVE"
+    fmt = b"fmt " + struct.pack("<IHHIIHH", 16, 1, 1, 16000, 32000, 2, 16)
+    corrupt_1gb = (riff + fmt + b"data" + struct.pack("<I", 1024**3) + b"\x00" * 64)[:64]
+
     headers = auth_header(user_a["token"])
     vectors = [
         ("truncated_8b.wav", b"RIFF\x24\x00\x00\x00", "audio/wav"),
-        ("corrupt_1gb.wav", _build_corrupt_1gb_wav_64b(), "audio/wav"),
+        ("corrupt_1gb.wav", corrupt_1gb, "audio/wav"),
         ("empty.wav", b"", "audio/wav"),
         ("pe_exec.wav", b"MZ\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00\xff\xff\x00\x00" + b"\x00" * 48, "audio/wav"),
         ("elf_bin.wav", b"\x7fELF\x02\x01\x01\x00" + b"\x00" * 56, "audio/wav"),
@@ -79,45 +60,9 @@ def test_audio_upload_security_and_fuzzing(client, user_a):
         assert "Traceback" not in res.text
 
 
-def test_jwt_tampering_and_alg_none_rejection(client, user_a):
-    now = datetime.now(timezone.utc)
-    expired_token = jwt.encode(
-        {
-            "sub": user_a["user"]["id"],
-            "email": user_a["email"],
-            "iat": int((now - timedelta(hours=2)).timestamp()),
-            "exp": int((now - timedelta(minutes=5)).timestamp()),
-        },
-        security.SECRET_KEY,
-        algorithm=security.ALGORITHM,
-    )
-
-    h_b64, _p_b64, sig_b64 = user_a["token"].split(".")
-    tampered_payload = _b64url(
-        json.dumps(
-            {
-                "sub": "forged-other-user-id",
-                "email": "attacker@example.com",
-                "exp": int((now + timedelta(hours=1)).timestamp()),
-            }
-        ).encode("utf-8")
-    )
-    tampered_token = f"{h_b64}.{tampered_payload}.{sig_b64}"
-
-    alg_none_header = _b64url(json.dumps({"alg": "none", "typ": "JWT"}).encode("utf-8"))
-    alg_none_payload = _b64url(
-        json.dumps(
-            {
-                "sub": user_a["user"]["id"],
-                "email": user_a["email"],
-                "exp": int((now + timedelta(hours=1)).timestamp()),
-            }
-        ).encode("utf-8")
-    )
-    alg_none_token = f"{alg_none_header}.{alg_none_payload}."
-
-    for bad_token in (expired_token, tampered_token, alg_none_token):
-        hdrs = auth_header(bad_token)
+def test_weak_and_malformed_workspace_keys_rejected(client):
+    for bad_key in ("", "short", "0000000000000000", "aaaaaaaaaaaaaaaaaaaa", "invalid key with spaces!"):
+        hdrs = {"X-Workspace-Key": bad_key} if bad_key else {}
         assert client.get("/api/dogs", headers=hdrs).status_code == 401
         assert client.get("/api/recordings", headers=hdrs).status_code == 401
 
@@ -185,12 +130,7 @@ def test_multi_user_idor_and_persistence_isolation(client, user_a, user_b, tmp_p
 
 
 def test_dog_cap_explicit_409_and_gender_dimorphism(client, tmp_path: Path, monkeypatch):
-    reg = client.post(
-        "/api/auth/register",
-        json={"email": f"cap-{os.urandom(4).hex()}@example.com", "password": "correcthorse", "name": "Cap"},
-    )
-    assert reg.status_code == 200, reg.text
-    hdr = auth_header(reg.json()["access_token"])
+    hdr = auth_header(str(uuid.uuid4()))
 
     created_ids: list[str] = []
     for i in range(10):
@@ -292,12 +232,7 @@ def test_dog_cap_explicit_409_and_gender_dimorphism(client, tmp_path: Path, monk
 
 
 def test_dual_reviewer_cohens_kappa_consensus(client, tmp_path: Path):
-    reg = client.post(
-        "/api/auth/register",
-        json={"email": f"kappa-{os.urandom(4).hex()}@example.com", "password": "correcthorse", "name": "Kappa"},
-    )
-    assert reg.status_code == 200, reg.text
-    hdr = auth_header(reg.json()["access_token"])
+    hdr = auth_header(str(uuid.uuid4()))
 
     w1 = _write_clean_harmonic_wav(tmp_path / "k1.wav", f0=320.0)
     w2 = _write_noisy_burst_wav(tmp_path / "k2.wav")

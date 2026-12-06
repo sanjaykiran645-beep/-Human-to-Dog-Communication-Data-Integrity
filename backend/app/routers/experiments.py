@@ -302,10 +302,12 @@ def register_experimental_cue(
     }
 
     try:
-        y = synthesize(
-            vocal_family="bark" if payload.target_intention in {"come", "attention"} else "growl" if payload.target_intention == "stop" else "yip",
+        voc = "bark" if payload.target_intention in {"come", "attention"} else "growl" if payload.target_intention == "stop" else "yip"
+        y, _ = synthesize(
+            vocalization=voc,
+            intent=payload.target_intention,
             duration_sec=payload.duration_sec,
-            params=synth_params,
+            pitch_hz=payload.f0_hz,
         )
     except Exception:
         # Fallback to smooth synthetic audio

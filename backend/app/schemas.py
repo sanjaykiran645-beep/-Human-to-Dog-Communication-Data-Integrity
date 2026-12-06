@@ -5,46 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
-
-
-class RegisterIn(BaseModel):
-    email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
-    name: str = Field(min_length=1, max_length=120)
-
-    @field_validator("name")
-    @classmethod
-    def strip_name(cls, v: str) -> str:
-        v = v.strip()
-        if not v:
-            raise ValueError("name required")
-        return v
-
-
-class LoginIn(BaseModel):
-    email: EmailStr
-    password: str
-
-
-class ChangePasswordIn(BaseModel):
-    current_password: str
-    new_password: str = Field(min_length=8, max_length=128)
-
-
-class TokenOut(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-    user: "UserOut"
-
-
-class UserOut(BaseModel):
-    id: str
-    email: str
-    name: str
-    created_at: datetime
-
-    model_config = {"from_attributes": True}
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class DogIn(BaseModel):

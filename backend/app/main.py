@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 from . import SYNTH_MODEL_VERSION, BEHAVIOR_MODEL_VERSION, MODEL_VERSION, __version__
-from .config import BACKUP_DIR, BACKUP_MAX_AGE_HOURS, DB_BACKEND, IS_EPHEMERAL_STORAGE, STORAGE_PROVIDER
+from .config import BACKUP_DIR, BACKUP_MAX_AGE_HOURS, DB_BACKEND, ENV, IS_EPHEMERAL_STORAGE, STORAGE_PROVIDER
 from .db import LATEST_MIGRATION_VERSION, get_applied_migrations, init_db
 from .routers import analytics, communicate, dogs, experiments, recordings
 from .services.audio import decoder_status, find_ffmpeg
@@ -30,9 +30,9 @@ app = FastAPI(
     title="CanineSense AI",
     version=__version__,
     description="Dog vocalization analysis and experimental human–dog communication.",
-    docs_url="/api/docs",
+    docs_url=None if ENV == "production" else "/api/docs",
     redoc_url=None,
-    openapi_url="/api/openapi.json",
+    openapi_url=None if ENV == "production" else "/api/openapi.json",
 )
 
 _DEFAULT_ORIGINS = (
@@ -50,7 +50,7 @@ app.add_middleware(
     allow_origins=CORS_ORIGINS,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "Range", "Accept", "X-Workspace-Key", "X-Requested-With"],
+    allow_headers=["Content-Type", "Range", "Accept", "X-Workspace-Key", "X-Requested-With"],
     expose_headers=["Content-Range", "Accept-Ranges", "Content-Length", "Content-Type"],
     max_age=600,
 )
@@ -62,7 +62,10 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
     response.headers["Content-Security-Policy"] = f"frame-ancestors {FRAME_ANCESTORS.strip()}"
+    if request.url.path.startswith("/api"):
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
     if request.url.path.startswith("/assets/") and response.status_code == 200:
         # Vite emits content-hashed filenames, so these are safe to cache forever.
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"

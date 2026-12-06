@@ -9,7 +9,7 @@ from typing import Any
 import librosa
 import numpy as np
 
-from ..config import DATA_DIR, TARGET_SR
+from ..config import DATA_DIR, ROOT, TARGET_SR
 
 _YAMNET_SESSION: Any = False  # False = not probed, None = unavailable
 _YAMNET_SESSION_LOCK = threading.Lock()
@@ -32,6 +32,10 @@ def _get_yamnet_session() -> Any:
         if _YAMNET_SESSION is not False:
             return _YAMNET_SESSION
         onnx_path = DATA_DIR / "models" / "pretrained" / "yamnet.onnx"
+        if not onnx_path.exists():
+            fallback_onnx = ROOT / "data" / "models" / "pretrained" / "yamnet.onnx"
+            if fallback_onnx.exists():
+                onnx_path = fallback_onnx
         if not onnx_path.exists():
             _YAMNET_SESSION = None
             return None

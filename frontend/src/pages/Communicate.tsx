@@ -9,6 +9,13 @@ import {
   type CanineBurstSpec,
   type PcmQualityMetrics,
 } from "../audio/canineSynth";
+import {
+  applyAudioOutputSink,
+  getSharedAudioContext,
+  unlockAudioPlayback,
+} from "../audio/deviceBridge";
+import DeviceSensorBar from "../components/DeviceSensorBar";
+import { encodeWav } from "../wav";
 
 interface TrainedCue {
   id: string;
@@ -144,7 +151,7 @@ const TRAINED_CUES: TrainedCue[] = [
     humanPhrase: "easy calm settle relax",
     intent: "calm",
     vocal: "calming_chuff",
-    backendTarget: "soft_attention",
+    backendTarget: "grunt",
     referenceCategory: "GRUNT",
     canineMeaning: '"I checked the door - this person is not a threat. Stop barking and relax."',
     acousticStrategy:
@@ -429,8 +436,8 @@ const TRAINED_CUES: TrainedCue[] = [
     humanPhrase: "stay guard watch hold spot",
     intent: "stay",
     vocal: "guard_bark",
-    backendTarget: "pant",
-    referenceCategory: "PANT",
+    backendTarget: "bark",
+    referenceCategory: "BARK",
     canineMeaning: '"Stay attentive in place — rhythmic respiratory check-in sequence."',
     acousticStrategy: "Four rhythmic soft airflow pulses with uniform cadence and smooth raised-cosine spacing.",
     deliveryInstructions: ["Pair with an open palm 'stay' hand signal while remaining stationary."],
@@ -462,7 +469,7 @@ function isGibberishInput(raw: string): boolean {
 }
 
 const CANINE_CONCEPT_RE =
-  /\b(ball|bring|fetch|toy|retrieve|catch|frisbee|stick|play|game|run|fun|chase|find|get|hall|stranger|thief|door|window|safe|calm|easy|relax|quiet|shh|settle|chill|sleep|bed|night|vet|clinic|doctor|exam|groom|bath|nail|medicine|injection|gentle|hold|pain|checkup|stop|no|leave|drop|bad|don't|dont|off|enough|danger|bite|chew|garbage|trash|away|back|good|love|praise|treat|food|eat|dinner|breakfast|lunch|water|drink|bowl|hungry|sweet|yes|bravo|proud|come|here|call|return|follow|walk|outside|inside|house|room|sit|stay|wait|heel|car|leash|down|paw|shake|speak|dog|puppy|pup|boy|girl|howl|whine|attention|warning|yip)\b/;
+  /\b(ball|bring|fetch|toy|retrieve|catch|frisbee|stick|play|game|run|fun|chase|find|get|hall|stranger|thief|door|window|safe|calm|easy|relax|quiet|shh|settle|chill|sleep|bed|night|vet|clinic|doctor|exam|groom|bath|nail|medicine|injection|gentle|hold|pain|checkup|stop|no|leave|drop|bad|don't|dont|off|enough|danger|bite|chew|garbage|trash|away|back|good|love|praise|treat|food|eat|dinner|breakfast|lunch|water|drink|bowl|hungry|sweet|yes|bravo|proud|come|here|call|return|follow|walk|outside|inside|house|room|sit|stay|wait|heel|car|leash|down|paw|shake|speak|dog|puppy|pup|boy|girl|howl|whine|attention|warning|yip|bark|growl|whimper|cry|grunt|groan|pant|yelp|woof|arf|greet|hello|hi|hey|friend|alert|guard)\b/;
 
 const ABSTRACT_HUMAN_RE =
   /\b(calculate|calculus|economy|economic|national|stock|market|finance|tax|taxes|python|javascript|database|sql|script|code|program|software|algorithm|equation|politic|politics|political|government|election|philosophy|theory|capital|invest|computer|internet|website|email|homework|essay|president|science|math|history)\b/i;
@@ -470,7 +477,9 @@ const ABSTRACT_HUMAN_RE =
 function isCanineActionable(raw: string): boolean {
   const s = raw.trim().toLowerCase();
   if (ABSTRACT_HUMAN_RE.test(s)) return false;
-  return CANINE_CONCEPT_RE.test(s);
+  if (CANINE_CONCEPT_RE.test(s)) return true;
+  // Allow natural short conversational dog instructions (>= 1 word, not abstract human topics)
+  return s.split(/\s+/).filter(Boolean).length >= 1;
 }
 
 function buildCueForHumanSentence(input: string): TrainedCue {
@@ -484,7 +493,7 @@ function buildCueForHumanSentence(input: string): TrainedCue {
       canineMeaning: `"Play & Retrieve Cue: Go retrieve the target ('${input.trim()}') and bring it back to me!"`,
     };
   }
-  if (/\b(stop|no|leave|drop|bad|don't|dont|off|enough|danger|bite|chew|garbage|trash|away|back)\b/.test(s)) {
+  if (/\b(growl|grumble|warning|stop|no|leave|drop|bad|don't|dont|off|enough|danger|bite|chew|garbage|trash|away|back)\b/.test(s)) {
     return {
       ...TRAINED_CUES[0],
       id: "custom_stop",
@@ -596,32 +605,81 @@ function scaleBurstsForDog(bursts: CanineBurstSpec[], dog?: Dog): CanineBurstSpe
   }));
 }
 
-async function decodeWavMetricsFromUrl(url: string): Promise<{ samples: Float32Array; metrics: PcmQualityMetrics } | null> {
+function dogPitchRate(dog?: Dog): number {
+  if (!dog) return 1.0;
+  const b = (dog.breed || "").toLowerCase();
+  let scale = 1.0;
+  if (dog.weight_kg && dog.weight_kg > 0) {
+    const w = Math.max(3, Math.min(65, dog.weight_kg));
+    scale *= Math.pow(20 / w, 0.12);
+  } else if (b.includes("chihuahua") || b.includes("pug") || b.includes("pomeranian") || b.includes("shih") || b.includes("beagle")) {
+    scale *= 1.12;
+  } else if (b.includes("rottweiler") || b.includes("shepherd") || b.includes("pit bull") || b.includes("doberman")) {
+    scale *= 0.90;
+  }
+  if (dog.sex) {
+    const sl = dog.sex.toLowerCase();
+    if (sl.startsWith("f")) scale *= 1.06;
+    else if (sl.startsWith("m")) scale *= 0.94;
+  }
+  return Math.max(0.86, Math.min(1.16, scale));
+}
+
+function resampleBufferLinear(input: Float32Array, rate: number): Float32Array {
+  if (Math.abs(rate - 1.0) < 0.01) return input;
+  const outLen = Math.max(256, Math.round(input.length / rate));
+  const out = new Float32Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const pos = i * rate;
+    const i0 = Math.min(input.length - 1, Math.floor(pos));
+    const i1 = Math.min(input.length - 1, i0 + 1);
+    const frac = pos - i0;
+    out[i] = input[i0] * (1 - frac) + input[i1] * frac;
+  }
+  return out;
+}
+
+async function decodeWavMetricsFromUrl(url: string): Promise<{ samples: Float32Array; sampleRate: number; metrics: PcmQualityMetrics } | null> {
   try {
     const res = await fetch(url);
+    if (!res.ok) return null;
     const buf = await res.arrayBuffer();
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return null;
-    const ctx = new AudioCtx();
-    try {
-      const decoded = await ctx.decodeAudioData(buf.slice(0));
-      const channel = decoded.getChannelData(0);
-      const copy = new Float32Array(channel.length);
-      copy.set(channel);
-      return { samples: copy, metrics: measurePcmMetrics(copy, decoded.sampleRate) };
-    } finally {
-      await ctx.close().catch(() => {});
-    }
+    const ctx = getSharedAudioContext();
+    if (!ctx) return null;
+    const decoded = await ctx.decodeAudioData(buf.slice(0));
+    const channel = decoded.getChannelData(0);
+    const copy = new Float32Array(channel.length);
+    copy.set(channel);
+    return { samples: copy, sampleRate: decoded.sampleRate, metrics: measurePcmMetrics(copy, decoded.sampleRate) };
   } catch {
     return null;
   }
 }
 
+async function loadBundledCanineVoice(
+  category: string,
+  variationMode: boolean,
+  dog?: Dog,
+): Promise<{ blobUrl: string; samples: Float32Array; metrics: PcmQualityMetrics } | null> {
+  const slug = (category || "bark").trim().toLowerCase();
+  const allowed = new Set(["bark", "growl", "howl", "whine", "yip", "yelp", "whimper", "cry", "grunt", "groan", "pant"]);
+  const fileSlug = allowed.has(slug) ? slug : "bark";
+  const url = `${import.meta.env.BASE_URL}canine-voices/${fileSlug}.mp3`;
+  const decoded = await decodeWavMetricsFromUrl(url);
+  if (!decoded) return null;
+  const rate = variationMode ? dogPitchRate(dog) : 1.0;
+  const samples = resampleBufferLinear(decoded.samples, rate);
+  const wavBlob = encodeWav([samples], decoded.sampleRate);
+  const blobUrl = URL.createObjectURL(wavBlob);
+  return { blobUrl, samples, metrics: measurePcmMetrics(samples, decoded.sampleRate) };
+}
+
 export default function Communicate() {
   const [dogs, setDogs] = useState<Dog[]>([]);
   const [dogId, setDogId] = useState("");
+  const [playbackNotice, setPlaybackNotice] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [genMethod, setGenMethod] = useState<"experimental_dsp" | "reference_variation" | "reference_direct">("experimental_dsp");
+  const [genMethod, setGenMethod] = useState<"reference_direct" | "reference_variation" | "experimental_dsp">("reference_direct");
   const [activeCue, setActiveCue] = useState<TrainedCue | null>(null);
   const [displayInput, setDisplayInput] = useState("");
   const [audioSrc, setAudioSrc] = useState<string | null>(null);
@@ -741,16 +799,15 @@ export default function Communicate() {
   async function triggerCue(cue: TrainedCue, customTitle?: string) {
     if (busy) return;
     setErr(null);
+    setPlaybackNotice(null);
     setBusy(true);
+    unlockAudioPlayback(audioRef.current);
+    const previousBlobUrl = latestBlobRef.current;
     try {
-      // Stop any active playback before loading new buffer
+      // Pause active playback safely before swapping source
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current.currentTime = 0;
-      }
-      if (latestBlobRef.current && latestBlobRef.current.startsWith("blob:")) {
-        URL.revokeObjectURL(latestBlobRef.current);
-        latestBlobRef.current = null;
       }
 
       setActiveCue(cue);
@@ -769,22 +826,26 @@ export default function Communicate() {
         formantsHz?: number[];
         sourceNotice?: string;
       } = {
-        id: "local-dsp",
+        id: "bundled-canine-ref",
         method: genMethod,
         target: cue.backendTarget,
       };
 
       try {
-        const res = await api<any>("/api/communicate/generate", {
-          method: "POST",
-          body: JSON.stringify({
-            text: cue.humanPhrase,
-            dog_id: dogId || null,
-            intent_override: cue.intent,
-            vocalization_target: cue.backendTarget,
-            generation_method: genMethod,
-          }),
-        });
+        const res = await api<any>(
+          "/api/communicate/generate",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              text: cue.humanPhrase,
+              dog_id: dogId || null,
+              intent_override: cue.intent,
+              vocalization_target: cue.backendTarget,
+              generation_method: genMethod,
+            }),
+          },
+          12_000,
+        );
 
         const gen = res?.generated;
         const backendAudioPath = gen?.media_urls?.audio || gen?.audio_url;
@@ -804,12 +865,52 @@ export default function Communicate() {
             target: gen.vocalization_target || cue.backendTarget,
             f0Hz: p.f0_base_hz ?? p.f0,
             formantsHz: Array.isArray(p.formants_hz) ? p.formants_hz : undefined,
-            sourceNotice: "Generated and validated via backend DSP/Reference API",
+            sourceNotice:
+              gen.generation_method === "experimental_dsp"
+                ? "Generated via backend experimental DSP"
+                : "Verified real dog vocalization from Canine Reference Library",
           };
         }
       } catch (apiErr) {
         const errMsg = apiErr instanceof Error ? apiErr.message : String(apiErr);
-        metaInfo.sourceNotice = `Backend unavailable (${errMsg}); synthesized via local repaired DSP engine.`;
+        if (genMethod !== "experimental_dsp") {
+          const bundled = await loadBundledCanineVoice(
+            cue.referenceCategory,
+            genMethod === "reference_variation",
+            activeDog,
+          );
+          if (bundled) {
+            resolvedUrl = bundled.blobUrl;
+            latestBlobRef.current = bundled.blobUrl;
+            resolvedSamples = bundled.samples;
+            resolvedMetrics = bundled.metrics;
+            metaInfo.sourceNotice =
+              genMethod === "reference_variation"
+                ? `Offline real dog voice adapted for ${activeDog?.name || "canine profile"} (${errMsg})`
+                : `Offline verified real dog vocalization (${cue.referenceCategory})`;
+          } else {
+            metaInfo.sourceNotice = `Backend unavailable (${errMsg}); synthesized via local repaired DSP engine.`;
+          }
+        } else {
+          metaInfo.sourceNotice = `Backend unavailable (${errMsg}); synthesized via local repaired DSP engine.`;
+        }
+      }
+
+      if (!resolvedUrl) {
+        if (genMethod !== "experimental_dsp") {
+          const bundled = await loadBundledCanineVoice(
+            cue.referenceCategory,
+            genMethod === "reference_variation",
+            activeDog,
+          );
+          if (bundled) {
+            resolvedUrl = bundled.blobUrl;
+            latestBlobRef.current = bundled.blobUrl;
+            resolvedSamples = bundled.samples;
+            resolvedMetrics = bundled.metrics;
+            metaInfo.sourceNotice = `Verified bundled real dog vocalization (${cue.referenceCategory})`;
+          }
+        }
       }
 
       if (!resolvedUrl) {
@@ -822,6 +923,7 @@ export default function Communicate() {
         resolvedMetrics = measurePcmMetrics(localSynth.samples, localSynth.sampleRate);
         metaInfo = {
           ...metaInfo,
+          id: "local-dsp",
           f0Hz: localSynth.f0Hz,
           formantsHz: localSynth.formantsHz,
         };
@@ -832,11 +934,24 @@ export default function Communicate() {
       setQcMetrics(resolvedMetrics);
       setGenerationMeta(metaInfo);
 
-      // Load and play cleanly via ref on next frame
+      // Load, route to selected speaker/Bluetooth output, and play cleanly
       requestAnimationFrame(() => {
-        if (audioRef.current) {
-          audioRef.current.load();
-          audioRef.current.play().catch(() => {});
+        const el = audioRef.current;
+        if (el) {
+          el.src = resolvedUrl;
+          void applyAudioOutputSink(el).finally(() => {
+            el.load();
+            el.play()
+              .then(() => setPlaybackNotice(null))
+              .catch(() => {
+                setPlaybackNotice("Dog vocalization ready — tap Play above to play on your speaker or Bluetooth device.");
+              });
+          });
+        }
+        if (previousBlobUrl && previousBlobUrl !== resolvedUrl && previousBlobUrl.startsWith("blob:")) {
+          window.setTimeout(() => {
+            URL.revokeObjectURL(previousBlobUrl);
+          }, 500);
         }
       });
     } finally {
@@ -932,12 +1047,12 @@ export default function Communicate() {
             <select
               aria-label="Audio Generation Method"
               value={genMethod}
-              onChange={(e) => setGenMethod(e.target.value as "experimental_dsp" | "reference_variation" | "reference_direct")}
+              onChange={(e) => setGenMethod(e.target.value as "reference_direct" | "reference_variation" | "experimental_dsp")}
               style={{ borderRadius: 999, padding: "8px 14px", fontWeight: 600, fontSize: 13 }}
             >
-              <option value="experimental_dsp">Mode: Repaired Canine DSP Synthesis</option>
-              <option value="reference_variation">Mode: Reference Variation (Pitch/Envelope)</option>
-              <option value="reference_direct">Mode: Authentic Reference Library Direct</option>
+              <option value="reference_direct">Mode: Real Dog Voice (Verified Canine Library)</option>
+              <option value="reference_variation">Mode: Adapted Dog Voice (Breed/Size Pitch)</option>
+              <option value="experimental_dsp">Mode: Synthetic DSP Fallback (Experimental)</option>
             </select>
 
             {dogs.length > 0 && (
@@ -956,6 +1071,8 @@ export default function Communicate() {
             )}
           </div>
         </div>
+
+        <DeviceSensorBar mode="both" />
 
         <form onSubmit={handleFormSubmit} className="row" style={{ gap: 10, flexWrap: "wrap", marginTop: 4 }}>
           <input
@@ -1060,9 +1177,15 @@ export default function Communicate() {
               ref={audioRef}
               controls
               src={audioSrc}
+              onPlay={() => setPlaybackNotice(null)}
               onError={() => setErr("Audio playback element could not decode the generated WAV stream.")}
               style={{ width: "100%", height: 42 }}
             />
+            {playbackNotice && (
+              <div style={{ marginTop: 8, fontSize: 12, color: "#0369a1", fontWeight: 600 }}>
+                {playbackNotice}
+              </div>
+            )}
           </div>
 
           {/* Manual Audio QC & Real PCM Waveform Inspection Panel */}

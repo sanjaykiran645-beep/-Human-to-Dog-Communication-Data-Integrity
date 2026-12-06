@@ -105,6 +105,12 @@ def sniff_format(header: bytes, filename: str) -> str:
         ext = ".mp3"
     if ext == ".weba":
         ext = ".webm"
+    # Reject executables, scripts, markup, PDFs, and archives before checking extension.
+    if header.startswith((b"MZ", b"#!/", b"\x7fELF", b"%PDF-")):
+        raise AudioError("Executable or document payload rejected.", "unsupported_format")
+    lower_head = header[:512].lower()
+    if b"<script" in lower_head or b"<!doctype" in lower_head or b"<html" in lower_head or b"<?php" in lower_head:
+        raise AudioError("HTML or script payload rejected.", "unsupported_format")
     # Magic first — do not trust the extension alone, and allow missing extensions.
     if header.startswith(b"PK\x03\x04"):
         raise AudioError(

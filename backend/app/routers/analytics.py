@@ -18,7 +18,6 @@ from ..config import DATA_DIR
 from ..db import get_db
 from ..deps import get_current_user
 from ..ml.evaluate import CANONICAL_6_CLASSES, evaluate_dog_independent_generalization
-from ..security import revoke_token
 from ..services import storage
 from ..services.breed_intelligence import resolve_breed_intelligence
 from ..services.inference import is_accuracy_target_met
@@ -274,7 +273,7 @@ def export_data(user: models.User = Depends(get_current_user), db: Session = Dep
         db.scalars(select(models.BlindListeningSubmission).where(models.BlindListeningSubmission.user_id == user.id))
     )
     return {
-        "user": {"id": user.id, "email": user.email, "name": user.name, "created_at": user.created_at.isoformat()},
+        "user": {"id": user.id, "name": user.name, "created_at": user.created_at.isoformat()},
         "dogs": [
             {
                 "id": d.id,
@@ -455,9 +454,6 @@ def delete_workspace(
     from ..services.reference_library import purge_user_references
 
     purge_user_references(uid)
-    token = getattr(request.state, "access_token", None)
-    if token:
-        revoke_token(token)
     return {"ok": True}
 
 

@@ -89,3 +89,21 @@ export async function deleteLocalDogPhoto(id: string): Promise<void> {
   });
   database.close();
 }
+
+export async function clearAllLocalMedia(): Promise<void> {
+  if (typeof indexedDB === "undefined") return;
+  try {
+    const database = await openDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction([RECORDINGS_STORE, DOG_PHOTOS_STORE], "readwrite");
+      transaction.objectStore(RECORDINGS_STORE).clear();
+      transaction.objectStore(DOG_PHOTOS_STORE).clear();
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error || new Error("Could not clear local media."));
+      transaction.onabort = () => reject(transaction.error || new Error("Local media clear was aborted."));
+    });
+    database.close();
+  } catch {
+    /* ignore if IndexedDB is unavailable */
+  }
+}

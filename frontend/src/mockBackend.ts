@@ -135,7 +135,7 @@ export async function getMockMediaUrl(path: string): Promise<string> {
   if (path.includes("spectrogram")) {
     return generateSpectrogramPng();
   }
-  // Look up matching generated record if available so offline mode plays the requested vocal profile
+  // Look up matching generated record if available so offline mode plays a verified real canine clip
   const match = path.match(/\/api\/communicate\/([^/]+)\/audio/);
   if (match) {
     const genId = match[1];
@@ -143,14 +143,19 @@ export async function getMockMediaUrl(path: string): Promise<string> {
       const items: any[] = JSON.parse(localStorage.getItem(`${KEY_COMM}_demo`) || "[]");
       const found = items.find((item) => item.id === genId);
       if (found) {
-        const audio = synthesizeProfileFallbackWav(found.vocalization_target || "bark", found.f0_hz, found.duration_sec);
-        return audio.blobUrl;
+        if (found.generation_method === "experimental_dsp") {
+          const audio = synthesizeProfileFallbackWav(found.vocalization_target || "bark", found.f0_hz, found.duration_sec);
+          return audio.blobUrl;
+        }
+        const slug = String(found.vocalization_target || "bark").toLowerCase();
+        const allowed = new Set(["bark", "growl", "howl", "whine", "yip", "yelp", "whimper", "cry", "grunt", "groan", "pant"]);
+        return `${import.meta.env.BASE_URL}canine-voices/${allowed.has(slug) ? slug : "bark"}.mp3`;
       }
     } catch {
       // fall through to default
     }
   }
-  return synthesizeProfileFallbackWav("bark").blobUrl;
+  return `${import.meta.env.BASE_URL}canine-voices/bark.mp3`;
 }
 
 export async function handleMockApi<T>(path: string, init: RequestInit = {}): Promise<T> {

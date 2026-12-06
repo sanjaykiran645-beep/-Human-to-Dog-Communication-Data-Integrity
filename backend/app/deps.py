@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import models
-from .config import RATE_LIMIT_ANALYZE, RATE_LIMIT_AUTH, RATE_LIMIT_GENERAL, RATE_LIMIT_GENERATE, RATE_LIMIT_WINDOW_SEC
+from .config import RATE_LIMIT_ANALYZE, RATE_LIMIT_GENERAL, RATE_LIMIT_GENERATE, RATE_LIMIT_WINDOW_SEC
 from .db import get_db
 
 _WORKSPACE_KEY_RE = re.compile(r"^[A-Za-z0-9._-]{16,128}$")
@@ -64,10 +64,6 @@ def limit_general(request: Request) -> None:
     rate_limit(request, "general", RATE_LIMIT_GENERAL)
 
 
-def limit_auth(request: Request) -> None:
-    rate_limit(request, "auth", RATE_LIMIT_AUTH)
-
-
 def limit_analyze(request: Request) -> None:
     rate_limit(request, "analyze", RATE_LIMIT_ANALYZE)
 
@@ -84,7 +80,7 @@ def get_workspace_id(
 
     rate_limit(request, "general", RATE_LIMIT_GENERAL)
     raw = (x_workspace_key or "").strip()
-    if not raw or not _WORKSPACE_KEY_RE.fullmatch(raw):
+    if not raw or not _WORKSPACE_KEY_RE.fullmatch(raw) or len(set(raw)) < 6:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Valid X-Workspace-Key header is required",

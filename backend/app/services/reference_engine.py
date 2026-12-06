@@ -13,6 +13,7 @@ or experimental DSP output.
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,7 @@ import soundfile as sf
 from scipy.signal import butter, filtfilt, medfilt
 
 from ..config import TARGET_SR
+from .features import _get_yamnet_session, trim_active_window_16k
 from .reference_library import (
     CATEGORY_FALLBACK_ORDER,
     build_or_load_reference_library,
@@ -103,6 +105,122 @@ def assess_generative_model_status() -> dict[str, Any]:
     }
 
 
+_PURITY_CACHE: dict[str, dict[str, float]] = {}
+_PURITY_LOCK = threading.Lock()
+_YAMNET_DOG_IDX = [69, 70, 71, 72, 73, 74, 75]
+_YAMNET_BARK_IDX = [70, 73]
+_YAMNET_YIP_IDX = [71]
+_YAMNET_HOWL_IDX = [72]
+_YAMNET_GROWL_IDX = [74]
+_YAMNET_WHIMPER_DOG_IDX = [75]
+_YAMNET_PANT_IDX = [40, 41, 69, 70, 75]
+_YAMNET_SPEECH_IDX = [0, 1, 2, 3, 5, 24, 29, 30, 65]
+_YAMNET_SIREN_ALARM_IDX = [304, 317, 318, 319, 382, 389, 390, 391, 393, 394]
+_YAMNET_CRY_MUSIC_IDX = [11, 19, 20, 21, 132, 133, 262, 265]
+_NON_DOG_NAME_TOKENS = ("toy", "pouet", "couinement", "squeaker", "fountain")
+
+
+def _score_canine_purity(asset: dict[str, Any], category: str = "BARK") -> dict[str, float]:
+    """Compute and cache YAMNet canine vs speech/siren/cry/non-dog purity & category match metrics."""
+    aid = str(asset.get("asset_id") or "")
+    sha = str(asset.get("processed_sha256") or asset.get("sha256") or "")
+    cat = (category or "BARK").upper()
+    cache_key = f"{aid}:{sha}:{cat}"
+    with _PURITY_LOCK:
+        cached = _PURITY_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
+
+    orig_name = str(asset.get("original_filename") or "").lower()
+    if any(tok in orig_name for tok in _NON_DOG_NAME_TOKENS):
+        res = {
+            "dog_max": 0.0,
+            "dog_mean": 0.0,
+            "speech_max": 0.0,
+            "siren_max": 0.0,
+            "cry_max": 0.0,
+            "cat_match": -1.0,
+            "purity": -1.0,
+        }
+        with _PURITY_LOCK:
+            _PURITY_CACHE[cache_key] = res
+        return res
+
+    sess = _get_yamnet_session()
+    proc_path = Path(str(asset.get("processed_path") or ""))
+    if sess is None or not proc_path.is_file():
+        prof = asset.get("acoustic_profile") or {}
+        hnr = float((prof.get("frequency_domain") or {}).get("hnr_db") or 0.0)
+        res = {
+            "dog_max": 0.65,
+            "dog_mean": 0.50,
+            "speech_max": 0.0,
+            "siren_max": 0.0,
+            "cry_max": 0.0,
+            "cat_match": 0.25,
+            "purity": max(0.2, min(0.9, (hnr + 6.0) / 20.0)),
+        }
+        with _PURITY_LOCK:
+            _PURITY_CACHE[cache_key] = res
+        return res
+
+    try:
+        y, sr = sf.read(str(proc_path), dtype="float32", always_2d=False)
+        if y.ndim > 1:
+            y = np.mean(y, axis=1)
+        y16 = trim_active_window_16k(y, int(sr))
+        scores, _, _ = sess.run(None, {"waveform": y16})
+        mean_sc = np.mean(scores, axis=0)
+        max_sc = np.max(scores, axis=0)
+
+        target_idx = _YAMNET_PANT_IDX if cat == "PANT" else _YAMNET_DOG_IDX
+        dog_max = float(np.max(max_sc[target_idx]))
+        dog_mean = float(np.max(mean_sc[target_idx]))
+        speech_max = float(np.max(max_sc[_YAMNET_SPEECH_IDX]))
+        siren_max = float(np.max(max_sc[_YAMNET_SIREN_ALARM_IDX]))
+        cry_max = float(np.max(max_sc[_YAMNET_CRY_MUSIC_IDX]))
+
+        bark_mean = float(np.max(mean_sc[_YAMNET_BARK_IDX]))
+        howl_mean = float(max_sc[_YAMNET_HOWL_IDX].max() * 0.4 + mean_sc[_YAMNET_HOWL_IDX].max() * 0.6)
+        growl_mean = float(max_sc[_YAMNET_GROWL_IDX].max() * 0.4 + mean_sc[_YAMNET_GROWL_IDX].max() * 0.6)
+        yip_mean = float(max_sc[_YAMNET_YIP_IDX].max() * 0.4 + mean_sc[_YAMNET_YIP_IDX].max() * 0.6)
+        whimp_mean = float(max_sc[_YAMNET_WHIMPER_DOG_IDX].max() * 0.4 + mean_sc[_YAMNET_WHIMPER_DOG_IDX].max() * 0.6)
+        pant_mean = float(max_sc[40] * 0.4 + mean_sc[40] * 0.6)
+
+        if cat == "HOWL":
+            cat_match = howl_mean * 1.35 - (0.65 * bark_mean if howl_mean < 0.40 else 0.15 * bark_mean)
+        elif cat in ("GROWL", "GROAN", "GRUNT"):
+            cat_match = growl_mean * 1.45 - (0.65 * bark_mean if growl_mean < 0.35 else 0.15 * bark_mean)
+        elif cat in ("WHINE", "WHIMPER", "CRY"):
+            cat_match = max(whimp_mean * 1.5, 0.8 * yip_mean, 0.65 * howl_mean) - (
+                0.70 * bark_mean if whimp_mean < 0.25 else 0.20 * bark_mean
+            )
+        elif cat in ("YIP", "YELP"):
+            cat_match = yip_mean * 1.45 + 0.35 * whimp_mean - (0.45 * bark_mean if yip_mean < 0.30 else 0.10 * bark_mean)
+        elif cat == "PANT":
+            cat_match = pant_mean - 0.40 * bark_mean
+        else:
+            cat_match = bark_mean
+
+        contaminant = max(speech_max, siren_max * 1.35, cry_max * 1.15)
+        purity = float(np.clip(0.45 * dog_mean + 0.35 * dog_max + 0.45 * cat_match - 0.95 * contaminant, -1.0, 1.0))
+    except Exception:
+        dog_max, dog_mean, speech_max, siren_max, cry_max, cat_match, purity = 0.5, 0.4, 0.0, 0.0, 0.0, 0.0, 0.45
+
+    res = {
+        "dog_max": round(dog_max, 4),
+        "dog_mean": round(dog_mean, 4),
+        "speech_max": round(speech_max, 4),
+        "siren_max": round(siren_max, 4),
+        "cry_max": round(cry_max, 4),
+        "cat_match": round(cat_match, 4),
+        "purity": round(purity, 4),
+    }
+    with _PURITY_LOCK:
+        _PURITY_CACHE[cache_key] = res
+    return res
+
+
 def search_reference_candidates(
     category: str,
     target_duration_sec: float | None = None,
@@ -151,12 +269,14 @@ def search_reference_candidates(
         is_reviewed = a.get("annotation_status") == "human_reviewed"
         ann_bonus = 0.08 if is_reviewed else 0.0
 
-        # Prefer clean focal clips (0.25s - 8.0s) over 25s-180s full session files unless long duration requested
+        # Prefer clean focal clips (0.45s - 8.0s) over tiny micro-fragments (<0.35s) or >15s long sessions
         dur = float(a.get("duration_sec") or 1.0)
         dur_diff = abs(np.log((dur + 0.1) / (desired_dur + 0.1)))
-        dur_score = float(np.exp(-0.45 * dur_diff))
-        if 0.25 <= dur <= 8.0:
-            dur_score += 0.06
+        dur_score = float(np.exp(-0.35 * dur_diff))
+        if 0.60 <= dur <= 8.0:
+            dur_score += 0.12
+        elif dur < 0.48 and (target_duration_sec is None or target_duration_sec >= 0.45):
+            dur_score -= 0.55
         elif dur > 15.0:
             dur_score -= 0.15
         if target_duration_sec is not None:
@@ -173,6 +293,23 @@ def search_reference_candidates(
         # Quality bonus (non-clipped, good RMS)
         qual_score = 0.04 if not a.get("is_clipped") else -0.10
 
+        # Canine acoustic purity & category accuracy check (excludes sirens, human cry/speech, toys)
+        purity_info = _score_canine_purity(a, category=eff_cat)
+        a_purity = purity_info["purity"]
+        dog_max = purity_info["dog_max"]
+        speech_max = purity_info["speech_max"]
+        siren_max = purity_info.get("siren_max", 0.0)
+        cry_max = purity_info.get("cry_max", 0.0)
+        cat_match = purity_info.get("cat_match", 0.0)
+        is_contaminated = (
+            dog_max < 0.28
+            or siren_max > 0.14
+            or cry_max > 0.16
+            or (speech_max > 0.28 and speech_max > purity_info["dog_mean"] * 0.9)
+            or a_purity < 0.05
+        )
+        purity_bonus = 0.24 * max(0.0, a_purity) + 0.42 * cat_match - (0.55 if is_contaminated else 0.0)
+
         # Pitch proximity bonus if requested
         pitch_score = 0.0
         if target_pitch_hz is not None and target_pitch_hz > 0:
@@ -182,23 +319,36 @@ def search_reference_candidates(
                 semitone_diff = abs(12.0 * np.log2(target_pitch_hz / float(ref_f0)))
                 pitch_score = float(0.06 * np.exp(-semitone_diff / 8.0))
 
-        raw_subscore = ann_bonus + 0.12 * dur_score + active_bonus + qual_score + pitch_score
+        raw_subscore = ann_bonus + 0.14 * dur_score + active_bonus + qual_score + pitch_score + purity_bonus
+        dur_penalty = 0.0
+        if target_duration_sec is not None and dur < float(target_duration_sec) * 0.75:
+            dur_penalty = 0.28
+        elif target_duration_sec is None and dur < 0.50:
+            dur_penalty = 0.16
         if tier_idx == 0:
-            # Exact category matches always score in [0.75, 1.00]
-            total_score = round(float(np.clip(0.76 + raw_subscore, 0.75, 1.0)), 4)
+            # Exact category matches preserve resolution below 1.0 without saturating at 0.999
+            total_score = round(float(np.clip(0.54 + 0.30 * raw_subscore - dur_penalty, 0.45 if is_contaminated else 0.72, 0.999)), 4)
         else:
             # Fallback categories never exceed 0.72 so exact matches always rank first
             base_fb = max(0.35, 0.62 - 0.10 * tier_idx)
-            total_score = round(float(np.clip(base_fb + 0.5 * raw_subscore, 0.25, 0.72)), 4)
+            total_score = round(float(np.clip(base_fb + 0.45 * raw_subscore - dur_penalty, 0.20, 0.72)), 4)
 
         item = dict(a)
         item["suitability_score"] = total_score
+        item["canine_purity"] = purity_info
+        item["is_canine_clean"] = not is_contaminated
         item["match_tier"] = "exact_category" if tier_idx == 0 else f"related_fallback({eff_cat})"
         scored.append(item)
+
+    # If clean canine exact-category candidates exist, filter out speech/non-dog contaminated clips
+    clean_exact = [x for x in scored if x["match_tier"] == "exact_category" and x.get("is_canine_clean")]
+    if clean_exact:
+        scored = [x for x in scored if x.get("is_canine_clean") or x["match_tier"] != "exact_category"]
 
     scored.sort(
         key=lambda x: (
             1 if x["match_tier"] == "exact_category" else 0,
+            1 if x.get("is_canine_clean") else 0,
             x["suitability_score"],
             1 if x.get("annotation_status") == "human_reviewed" else 0,
             -float(x.get("silence_ratio", 0.5)),
@@ -271,16 +421,39 @@ def _select_active_focal_window(
             "trimmed": False,
         }
 
-    # Find highest-RMS window of length win_samples using 20ms hop
+    # Find highest-RMS & cleanest-canine window of length win_samples using 20ms hop
     hop = max(1, int(0.02 * sr))
     frame_rms = librosa.feature.rms(y=y, frame_length=min(1024, win_samples), hop_length=hop)[0]
     win_frames = max(1, int(round(win_samples / hop)))
+    start_sample = 0
     if frame_rms.size > win_frames:
-        csum = np.cumsum(np.insert(frame_rms**2, 0, 0.0))
-        best_frame = int(np.argmax(csum[win_frames:] - csum[:-win_frames]))
+        window_energies = np.cumsum(np.insert(frame_rms**2, 0, 0.0))
+        seg_e = window_energies[win_frames:] - window_energies[:-win_frames]
+        best_frame = int(np.argmax(seg_e))
+        sess = _get_yamnet_session()
+        if sess is not None and full_dur > target_dur * 1.4:
+            # Evaluate top candidate windows with YAMNet to skip human speech or ambient spikes
+            step = max(1, win_frames // 3)
+            cand_frames = sorted(range(0, len(seg_e), step), key=lambda idx: float(seg_e[idx]), reverse=True)[:6]
+            if best_frame not in cand_frames:
+                cand_frames.insert(0, best_frame)
+            max_e = float(np.max(seg_e)) + 1e-12
+            best_score = -1e9
+            target_idx = _YAMNET_PANT_IDX if category == "PANT" else _YAMNET_DOG_IDX
+            for cf in cand_frames:
+                s0 = min(n - win_samples, cf * hop)
+                seg = y[s0 : s0 + win_samples]
+                try:
+                    sc, _, _ = sess.run(None, {"waveform": trim_active_window_16k(seg, sr)})
+                    dog_s = float(np.max(sc[:, target_idx]))
+                    sp_s = float(np.max(sc[:, _YAMNET_SPEECH_IDX]))
+                    combined = dog_s - 1.3 * sp_s + 0.15 * (float(seg_e[cf]) / max_e)
+                    if combined > best_score:
+                        best_score = combined
+                        best_frame = cf
+                except Exception:
+                    pass
         start_sample = min(n - win_samples, best_frame * hop)
-    else:
-        start_sample = 0
 
     end_sample = start_sample + win_samples
     sub = y[start_sample:end_sample].copy()

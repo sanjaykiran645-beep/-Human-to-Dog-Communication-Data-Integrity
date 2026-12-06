@@ -43,7 +43,7 @@ from ..services.reference_library import (
     update_reference_asset_annotation,
 )
 from ..services.spectrogram import SpectrogramError, compute_spectrogram_from_file
-from ..services.synthesis import calculate_synthesis_parameters, compute_acoustic_similarity_to_reference, synthesize, validate_generated_wav
+from ..services.synthesis import calculate_synthesis_parameters, compute_acoustic_similarity_to_reference, resolve_profile_alias, synthesize, validate_generated_wav
 from ..services.viz import ensure_plots, write_plots
 from .recordings import _dog_or_none, _serialize_recording, run_analysis_pipeline
 
@@ -611,9 +611,10 @@ def generate(
         return {"status": "needs_clarification", "intent": parsed, "generated": None}
 
     mapping = parsed["mapping"]
-    target = payload.vocalization_target.strip().lower() if payload.vocalization_target else mapping.get("vocalization_target")
-    if not target:
+    raw_target = payload.vocalization_target.strip().lower() if payload.vocalization_target else mapping.get("vocalization_target")
+    if not raw_target:
         raise HTTPException(status_code=400, detail="No vocalization target mapped for this intent")
+    target, _, _ = resolve_profile_alias(raw_target, intent)
 
     gen_method = (payload.generation_method or "reference_direct").strip().lower()
 
@@ -680,11 +681,11 @@ def generate(
         spec_path.unlink(missing_ok=True)
         storage.purge_generated_best_effort(user.id, gen_id)
         raise
-    except Exception as exc:
+    except Exception:
         path.unlink(missing_ok=True)
         wave_path.unlink(missing_ok=True)
         spec_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=500, detail=f"Audio generation validation failed: {exc}") from exc
+        raise HTTPException(status_code=500, detail="Audio generation validation failed.") from None
 
     similarity_metrics = None
     try:

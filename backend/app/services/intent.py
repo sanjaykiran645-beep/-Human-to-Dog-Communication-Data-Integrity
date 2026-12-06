@@ -171,7 +171,7 @@ def interpret(
             },
         )
 
-    if clean_vocal and not intent_override:
+    if clean_vocal:
         # Check if a single unambiguous intent also matches the text
         hits = _match_intents(normalized)
         resolved_intent = hits[0] if len(hits) == 1 else "general"

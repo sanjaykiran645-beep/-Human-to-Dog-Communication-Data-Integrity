@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { mediaUrl } from "../api";
+import { applyAudioOutputSink, unlockAudioPlayback } from "../audio/deviceBridge";
 import {
   activeAudioEntries,
   notifyPlaybackState,
@@ -170,17 +171,20 @@ export default function AudioPlayer({
   function handlePlay() {
     const el = audioRef.current;
     if (!el || !resolvedUrl || disabled) return;
+    unlockAudioPlayback(el);
     pauseAllOtherAudio(playerId);
-    el.play()
-      .then(() => {
-        updateStatus("playing");
-        notifyPlaybackState();
-      })
-      .catch((e) => {
-        setError(e instanceof Error ? e.message : "Playback blocked by browser");
-        updateStatus("error");
-        notifyPlaybackState();
-      });
+    void applyAudioOutputSink(el).finally(() => {
+      el.play()
+        .then(() => {
+          updateStatus("playing");
+          notifyPlaybackState();
+        })
+        .catch((e) => {
+          setError(e instanceof Error ? e.message : "Playback blocked by browser");
+          updateStatus("error");
+          notifyPlaybackState();
+        });
+    });
   }
 
   function handlePause() {
@@ -204,19 +208,22 @@ export default function AudioPlayer({
   function handleReplay() {
     const el = audioRef.current;
     if (!el || !resolvedUrl || disabled) return;
+    unlockAudioPlayback(el);
     pauseAllOtherAudio(playerId);
     el.currentTime = 0;
     setCurrentTime(0);
-    el.play()
-      .then(() => {
-        updateStatus("playing");
-        notifyPlaybackState();
-      })
-      .catch((e) => {
-        setError(e instanceof Error ? e.message : "Playback failed");
-        updateStatus("error");
-        notifyPlaybackState();
-      });
+    void applyAudioOutputSink(el).finally(() => {
+      el.play()
+        .then(() => {
+          updateStatus("playing");
+          notifyPlaybackState();
+        })
+        .catch((e) => {
+          setError(e instanceof Error ? e.message : "Playback failed");
+          updateStatus("error");
+          notifyPlaybackState();
+        });
+    });
   }
 
   function handleSeek(nextTime: number) {

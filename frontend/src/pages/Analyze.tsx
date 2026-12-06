@@ -8,7 +8,15 @@ const SpectrogramViewer = React.lazy(() => import('../components/SpectrogramView
 
 import { api, apiCached } from "../api";
 import type { Dog } from "../api";
+import {
+  buildMicrophoneConstraints,
+  isNativeAndroid,
+  unlockAudioPlayback,
+  type SensorTelemetry,
+} from "../audio/deviceBridge";
 import AudioPlayer from "../components/AudioPlayer";
+import DeviceSensorBar from "../components/DeviceSensorBar";
+import { recordPcmWav } from "../wav";
 
 
 
@@ -61,6 +69,8 @@ export default function Analyze() {
   const timerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const analysisControllerRef = useRef<AbortController | null>(null);
+  const pcmRecorderRef = useRef<{ stop: () => void; done: Promise<File> } | null>(null);
+  const sensorTelemetryRef = useRef<SensorTelemetry | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -136,6 +146,18 @@ export default function Analyze() {
     if (recording) {
       if (timerRef.current) window.clearInterval(timerRef.current);
       setRecording(false);
+      if (pcmRecorderRef.current) {
+        const rec = pcmRecorderRef.current;
+        pcmRecorderRef.current = null;
+        rec.stop();
+        try {
+          const wavFile = await rec.done;
+          await runAnalysis(wavFile, "mic");
+        } catch {
+          setErr("Could not finalize microphone recording.");
+        }
+        return;
+      }
       const mr = mediaRecorderRef.current;
       if (mr && mr.state !== "inactive") {
         mr.stop();
@@ -143,16 +165,42 @@ export default function Analyze() {
       return;
     }
 
-    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+    unlockAudioPlayback();
+    if (isNativeAndroid()) {
+      window.CanineNative?.requestPermissions?.();
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
       setErr(
         "Live microphone recording is not supported in this browser/WebView. Please use Upload Dog Audio File (WAV, MP3, M4A, OGG, or WEBM)."
       );
       return;
     }
 
+    // Use raw PCM WAV recorder when MediaRecorder is absent or on Android Bluetooth SCO where Opus headers can fail
+    if (typeof MediaRecorder === "undefined") {
+      try {
+        setErr(null);
+        const rec = await recordPcmWav(120);
+        pcmRecorderRef.current = rec;
+        setSecs(0);
+        setRecording(true);
+        timerRef.current = window.setInterval(() => setSecs((s) => s + 1), 1000);
+        return;
+      } catch {
+        setErr("Microphone access was blocked. Allow Microphone permission or use Upload Dog Audio File.");
+        return;
+      }
+    }
+
     try {
       setErr(null);
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(buildMicrophoneConstraints(true));
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
       streamRef.current = stream;
       chunksRef.current = [];
       const preferredMime = negotiateRecorderMimeType();
@@ -174,7 +222,7 @@ export default function Analyze() {
         await runAnalysis(blob, "mic");
       };
 
-      mr.start();
+      mr.start(250);
       setSecs(0);
       setRecording(true);
       timerRef.current = window.setInterval(() => {
@@ -182,7 +230,7 @@ export default function Analyze() {
       }, 1000);
     } catch {
       setErr(
-        "Microphone access was blocked by the browser. Click the lock icon in the address bar to allow Microphone, or use Upload Dog Audio File."
+        "Microphone access was blocked. Allow Microphone permission in Android Settings / browser bar, or use Upload Dog Audio File."
       );
     }
   }
@@ -220,6 +268,12 @@ export default function Analyze() {
         </div>
 
         {err && <div className="alert alert-error">{err}</div>}
+        <DeviceSensorBar
+          mode="input"
+          onTelemetryChange={(t) => {
+            sensorTelemetryRef.current = t;
+          }}
+        />
         {(processingMic || uploadingFile) && (
           <div className="alert" style={{ background: "rgba(124, 45, 18, 0.08)", border: "1px solid rgba(124, 45, 18, 0.25)", fontSize: 13 }}>
             Uploading and analyzing audio with the bioacoustic engine (first request after idle may take up to 60s while the server wakes up)…

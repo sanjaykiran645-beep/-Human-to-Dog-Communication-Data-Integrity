@@ -1,3 +1,5 @@
+import { clearAllLocalMedia } from "./localMedia";
+
 export type Dog = {
   id: string;
   name: string;
@@ -246,17 +248,39 @@ export function getMaskedWorkspaceKey(): string {
   return `ws-••••-${key.slice(-6)}`;
 }
 
+export function clearLocalWorkspaceCache(): void {
+  apiReadCache.clear();
+  if (typeof localStorage === "undefined") return;
+  const keysToDelete: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k) continue;
+    if (
+      k === historyCacheKey() ||
+      k === "cs_active_dog_id" ||
+      k.startsWith("cs_dogs_v1") ||
+      k.startsWith("cs_recs_v1") ||
+      k.startsWith("cs_comm_v1") ||
+      k.startsWith("cs_experiment_")
+    ) {
+      keysToDelete.push(k);
+    }
+  }
+  keysToDelete.forEach((k) => localStorage.removeItem(k));
+}
+
 export function rotateWorkspaceKey(): string {
   const fresh = generateWorkspaceKey();
   if (typeof localStorage !== "undefined") {
     localStorage.setItem(WORKSPACE_STORAGE_KEY, fresh);
-    localStorage.removeItem(historyCacheKey());
   }
+  clearLocalWorkspaceCache();
   return fresh;
 }
 
 export async function deleteWorkspaceData(): Promise<void> {
   await api("/api/workspace", { method: "DELETE" });
+  await clearAllLocalMedia();
   rotateWorkspaceKey();
 }
 

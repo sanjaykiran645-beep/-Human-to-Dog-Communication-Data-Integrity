@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import threading
 from pathlib import Path
@@ -16,6 +17,8 @@ from ..config import TARGET_SR
 from .features import _get_yamnet_session, trim_active_window_16k
 from .reference_library import (
     CATEGORY_FALLBACK_ORDER,
+    REFERENCE_DIR,
+    REPO_DATA_DIR,
     build_or_load_reference_library,
     category_to_legacy_profile,
     compute_reference_acoustic_profile,
@@ -92,6 +95,41 @@ def assess_generative_model_status() -> dict[str, Any]:
 
 _PURITY_CACHE: dict[str, dict[str, float]] = {}
 _PURITY_LOCK = threading.Lock()
+_PURITY_STATIC_LOADED = False
+
+
+def _ensure_static_purity_loaded() -> None:
+    global _PURITY_STATIC_LOADED
+    if _PURITY_STATIC_LOADED:
+        return
+    with _PURITY_LOCK:
+        if _PURITY_STATIC_LOADED:
+            return
+        _PURITY_STATIC_LOADED = True
+        for candidate in (
+            REFERENCE_DIR / "purity_cache.json",
+            REPO_DATA_DIR / "reference_library" / "purity_cache.json",
+        ):
+            if candidate.is_file():
+                try:
+                    data = json.loads(candidate.read_text(encoding="utf-8"))
+                    if isinstance(data, dict):
+                        for k, v in data.items():
+                            if isinstance(k, str) and isinstance(v, dict):
+                                _PURITY_CACHE.setdefault(k, v)
+                        break
+                except Exception:
+                    pass
+
+
+def _get_cached_purity(asset: dict[str, Any], category: str = "BARK") -> dict[str, float] | None:
+    _ensure_static_purity_loaded()
+    aid = str(asset.get("asset_id") or "")
+    sha = str(asset.get("processed_sha256") or asset.get("sha256") or "")
+    cat = (category or "BARK").upper()
+    cache_key = f"{aid}:{sha}:{cat}"
+    with _PURITY_LOCK:
+        return _PURITY_CACHE.get(cache_key)
 _YAMNET_DOG_IDX = [69, 70, 71, 72, 73, 74, 75]
 _YAMNET_BARK_IDX = [70, 73]
 _YAMNET_YIP_IDX = [71]
@@ -107,6 +145,7 @@ _NON_DOG_NAME_TOKENS = ("toy", "pouet", "couinement", "squeaker", "fountain")
 
 def _score_canine_purity(asset: dict[str, Any], category: str = "BARK") -> dict[str, float]:
     """Compute and cache YAMNet canine vs speech/siren/cry/non-dog purity & category match metrics."""
+    _ensure_static_purity_loaded()
     aid = str(asset.get("asset_id") or "")
     sha = str(asset.get("processed_sha256") or asset.get("sha256") or "")
     cat = (category or "BARK").upper()
@@ -244,6 +283,7 @@ def search_reference_candidates(
 
     desired_dur = target_duration_sec if target_duration_sec is not None else _default_category_duration(req_cat)
 
+    preliminary: list[tuple[float, int, dict[str, Any], str, float, float, float, float, float]] = []
     for a in valid_assets:
         eff_cat = a.get("effective_category") or "UNKNOWN"
         if eff_cat not in fallback_chain:
@@ -278,8 +318,46 @@ def search_reference_candidates(
         # Quality bonus (non-clipped, good RMS)
         qual_score = 0.04 if not a.get("is_clipped") else -0.10
 
-        # Canine acoustic purity & category accuracy check (excludes sirens, human cry/speech, toys)
-        purity_info = _score_canine_purity(a, category=eff_cat)
+        # Pitch proximity bonus if requested
+        pitch_score = 0.0
+        if target_pitch_hz is not None and target_pitch_hz > 0:
+            fd = (a.get("acoustic_profile") or {}).get("frequency_domain", {})
+            ref_f0 = fd.get("f0_mean_hz") or fd.get("dominant_freq_hz")
+            if ref_f0 and ref_f0 > 0:
+                semitone_diff = abs(12.0 * np.log2(target_pitch_hz / float(ref_f0)))
+                pitch_score = float(0.06 * np.exp(-semitone_diff / 8.0))
+
+        orig_name = str(a.get("original_filename") or "").lower()
+        non_dog_pen = -2.0 if any(tok in orig_name for tok in _NON_DOG_NAME_TOKENS) else 0.0
+        meta_rank = (1.0 if tier_idx == 0 else -0.2 * tier_idx) + ann_bonus + 0.14 * dur_score + active_bonus + qual_score + pitch_score + non_dog_pen
+        preliminary.append((meta_rank, tier_idx, a, eff_cat, ann_bonus, dur, dur_score, active_bonus, qual_score + pitch_score))
+
+    # Evaluate highest-ranked metadata candidates first and cap live uncached ONNX runs
+    # so a single request never saturates 512MB RAM or times out on low-CPU containers.
+    preliminary.sort(key=lambda row: row[0], reverse=True)
+    max_live_purity_evals = max(limit * 3, 8)
+    live_evals = 0
+
+    for _meta_rank, tier_idx, a, eff_cat, ann_bonus, dur, dur_score, active_bonus, qual_plus_pitch in preliminary:
+        cached_purity = _get_cached_purity(a, category=eff_cat)
+        if cached_purity is not None:
+            purity_info = cached_purity
+        elif live_evals < max_live_purity_evals:
+            purity_info = _score_canine_purity(a, category=eff_cat)
+            live_evals += 1
+        else:
+            prof = a.get("acoustic_profile") or {}
+            hnr = float((prof.get("frequency_domain") or {}).get("hnr_db") or 0.0)
+            purity_info = {
+                "dog_max": 0.55,
+                "dog_mean": 0.40,
+                "speech_max": 0.0,
+                "siren_max": 0.0,
+                "cry_max": 0.0,
+                "cat_match": 0.15,
+                "purity": round(max(0.15, min(0.8, (hnr + 6.0) / 22.0)), 4),
+            }
+
         a_purity = purity_info["purity"]
         dog_max = purity_info["dog_max"]
         speech_max = purity_info["speech_max"]
@@ -295,16 +373,7 @@ def search_reference_candidates(
         )
         purity_bonus = 0.24 * max(0.0, a_purity) + 0.42 * cat_match - (0.55 if is_contaminated else 0.0)
 
-        # Pitch proximity bonus if requested
-        pitch_score = 0.0
-        if target_pitch_hz is not None and target_pitch_hz > 0:
-            fd = (a.get("acoustic_profile") or {}).get("frequency_domain", {})
-            ref_f0 = fd.get("f0_mean_hz") or fd.get("dominant_freq_hz")
-            if ref_f0 and ref_f0 > 0:
-                semitone_diff = abs(12.0 * np.log2(target_pitch_hz / float(ref_f0)))
-                pitch_score = float(0.06 * np.exp(-semitone_diff / 8.0))
-
-        raw_subscore = ann_bonus + 0.14 * dur_score + active_bonus + qual_score + pitch_score + purity_bonus
+        raw_subscore = ann_bonus + 0.14 * dur_score + active_bonus + qual_plus_pitch + purity_bonus
         dur_penalty = 0.0
         if target_duration_sec is not None and dur < float(target_duration_sec) * 0.75:
             dur_penalty = 0.28

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import AudioPlayer from "../components/AudioPlayer";
-import { api } from "../api";
+import { api, apiCached } from "../api";
 import { unlockAudioPlayback } from "../audio/deviceBridge";
 import DeviceSensorBar from "../components/DeviceSensorBar";
 
@@ -32,7 +32,7 @@ type CommandCueResponse = {
 };
 
 type ReferenceLibraryState = {
-  category: string;
+  loaded: boolean;
   categories: string[];
   assets: ReferenceAsset[];
   error: string | null;
@@ -69,8 +69,9 @@ export default function Communicate() {
   const [commandError, setCommandError] = useState<string | null>(null);
   const [resolvedCue, setResolvedCue] = useState<CommandCueResponse | null>(null);
   const [listening, setListening] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
   const [library, setLibrary] = useState<ReferenceLibraryState>({
-    category: "",
+    loaded: false,
     categories: [],
     assets: [],
     error: null,
@@ -80,13 +81,14 @@ export default function Communicate() {
 
   useEffect(() => {
     const controller = new AbortController();
-    api<ReferenceLibrary>(`/api/communicate/references?category=${encodeURIComponent(category)}`, {
+    apiCached<ReferenceLibrary>("/api/communicate/references?category=ALL", {
       signal: controller.signal,
+      ttlMs: 30_000,
     })
       .then((response) => {
         if (controller.signal.aborted) return;
         setLibrary({
-          category,
+          loaded: true,
           categories: response.supported_categories || [],
           assets: (response.assets || []).filter(
             (asset) => asset.technical_validation_status === "valid_canine_reference",
@@ -97,7 +99,7 @@ export default function Communicate() {
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) {
           setLibrary({
-            category,
+            loaded: true,
             categories: [],
             assets: [],
             error: cause instanceof Error ? cause.message : "Could not load verified reference recordings.",
@@ -105,21 +107,24 @@ export default function Communicate() {
         }
       });
     return () => controller.abort();
-  }, [category]);
+  }, [reloadTick]);
 
   useEffect(() => () => speechRecognitionRef.current?.stop(), []);
 
-  const loading = library.category !== category;
+  const loading = !library.loaded;
   const error = loading ? null : library.error;
   const categories = library.categories;
   const filteredAssets = useMemo(() => {
     if (loading) return [];
+    const byCategory = category === "ALL"
+      ? library.assets
+      : library.assets.filter((asset) => (asset.effective_category || "").toUpperCase() === category);
     const normalized = query.trim().toLowerCase();
-    if (!normalized) return library.assets;
-    return library.assets.filter((asset) =>
+    if (!normalized) return byCategory;
+    return byCategory.filter((asset) =>
       `${asset.effective_category} ${asset.asset_id} ${asset.provenance || ""}`.toLowerCase().includes(normalized),
     );
-  }, [library.assets, loading, query]);
+  }, [category, library.assets, loading, query]);
 
   async function resolveCommand(rawCommand: string) {
     const text = rawCommand.trim();
@@ -134,6 +139,8 @@ export default function Communicate() {
     try {
       const response = await api<CommandCueResponse>(
         `/api/communicate/command-cue?text=${encodeURIComponent(text)}`,
+        {},
+        60_000,
       );
       setResolvedCue(response);
     } catch (cause) {
@@ -310,7 +317,21 @@ export default function Communicate() {
           </label>
         </div>
 
-        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        {error && (
+          <div className="alert alert-error row" role="alert" style={{ justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+            <span>{error}</span>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => {
+                setLibrary({ loaded: false, categories: [], assets: [], error: null });
+                setReloadTick((tick) => tick + 1);
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        )}
         {loading && <div className="muted" role="status">Loading verified reference recordings…</div>}
         {!loading && !error && filteredAssets.length === 0 && (
           <div className="callout" role="status">

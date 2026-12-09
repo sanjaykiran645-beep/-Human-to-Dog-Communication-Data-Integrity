@@ -22,17 +22,18 @@ def test_command_cue_phrase_mapping(command, intent, category):
     assert categories[0] == category
 
 
-def test_command_cue_resolves_to_verified_canine_wav(client, user_a):
+@pytest.mark.parametrize("phrase", ["Come here", "Attention", "Calm", "Stop", "Play"])
+def test_command_cue_resolves_to_verified_canine_wav(client, user_a, phrase):
     response = client.get(
         "/api/communicate/command-cue",
         headers=auth_header(user_a["workspace_key"]),
-        params={"text": "come here"},
+        params={"text": phrase},
     )
 
     assert response.status_code == 200, response.text
     cue = response.json()
     assert cue["verified_original_recording"] is True
-    assert cue["intent"] == "recall"
+    assert cue["intent"] in {"recall", "attention", "calm", "boundary", "play"}
     assert cue["asset"]["technical_validation_status"] == "valid_canine_reference"
     assert cue["audio_url"].startswith("/api/communicate/references/")
     audio = client.get(cue["audio_url"], headers=auth_header(user_a["workspace_key"]))

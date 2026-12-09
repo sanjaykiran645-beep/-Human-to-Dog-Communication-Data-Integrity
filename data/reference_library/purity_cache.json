@@ -1,0 +1,1226 @@
+{
+  "00bb5134-2bf0-4c0f-89c0-af7819291482-ev0:8850a0a06c913b15e9cccf48318609b92feb54a6bd48b194bcd7089b6a030838:BARK": {
+    "cat_match": 0.4994,
+    "cry_max": 0.025,
+    "dog_max": 0.9694,
+    "dog_mean": 0.6685,
+    "purity": 0.7716,
+    "siren_max": 0.0727,
+    "speech_max": 0.036
+  },
+  "00bb5134-2bf0-4c0f-89c0-af7819291482-ev1:01748b862a817418cad0a06d4e70d23bc83736e963bbdaf86cabc90dab3afe8a:BARK": {
+    "cat_match": 0.0089,
+    "cry_max": 0.0332,
+    "dog_max": 0.0462,
+    "dog_mean": 0.0252,
+    "purity": -0.0158,
+    "siren_max": 0.0369,
+    "speech_max": 0.0464
+  },
+  "00bb5134-2bf0-4c0f-89c0-af7819291482:0f4dd2699373c2a3fd0bd135409649502131267cb2d68c8f37aa33746d3baa1d:BARK": {
+    "cat_match": 0.3791,
+    "cry_max": 0.0124,
+    "dog_max": 0.987,
+    "dog_mean": 0.6189,
+    "purity": 0.4017,
+    "siren_max": 0.0045,
+    "speech_max": 0.4135
+  },
+  "03245010-4b69-5c59-8409-9a03fcebcc31:aa48bccea89d30626a5cfdd6f59fb18a1470f44ea0a743eea1af23cdc7e41e30:GROWL": {
+    "cat_match": 0.5864,
+    "cry_max": 0.0014,
+    "dog_max": 0.954,
+    "dog_mean": 0.9213,
+    "purity": 1.0,
+    "siren_max": 0.0001,
+    "speech_max": 0.0032
+  },
+  "06ea6c39-1de2-5d6b-a80a-1ff7209cc56e:dcbf9fcd06e0bcb859d9885a46f835910b44aaeacd186d3ac5a295570c66da83:YIP": {
+    "cat_match": 0.2607,
+    "cry_max": 0.0109,
+    "dog_max": 0.7469,
+    "dog_mean": 0.377,
+    "purity": 0.3794,
+    "siren_max": 0.0959,
+    "speech_max": 0.1778
+  },
+  "0c485500-a7f2-5364-a9b5-cafa97fb6900:3a68649718409d27ab1a8ed714d61beee3ee420f14bbd5a288ff998479128db9:HOWL": {
+    "cat_match": 1.0699,
+    "cry_max": 0.0026,
+    "dog_max": 0.9562,
+    "dog_mean": 0.9002,
+    "purity": 1.0,
+    "siren_max": 0.0009,
+    "speech_max": 0.0052
+  },
+  "0d39fc92-f473-401f-8622-d7fcf9659b3e:56464589af465141ad001932a79ba20df573caf7316db1b0254f6d3ea9c3eb03:PANT": {
+    "cat_match": 0.7642,
+    "cry_max": 0.0116,
+    "dog_max": 0.9385,
+    "dog_mean": 0.6514,
+    "purity": 0.3757,
+    "siren_max": 0.0001,
+    "speech_max": 0.6209
+  },
+  "16766ded-26e1-497d-9178-88fdfe8b7d1e-ev0:71ef5e5eb35f990755ddcdc629e44a9e22ef23554b7580e781a3ac8a3124dab4:BARK": {
+    "cat_match": 0.2065,
+    "cry_max": 0.0777,
+    "dog_max": 0.7639,
+    "dog_mean": 0.3848,
+    "purity": 0.2097,
+    "siren_max": 0.2525,
+    "speech_max": 0.0334
+  },
+  "16766ded-26e1-497d-9178-88fdfe8b7d1e-ev1:3b921ad4aa1e9513d5586573fdd24b3d01fb469c1a3ca97a628df1ec452e6705:BARK": {
+    "cat_match": 0.2855,
+    "cry_max": 0.0099,
+    "dog_max": 0.6169,
+    "dog_mean": 0.5673,
+    "purity": 0.5771,
+    "siren_max": 0.0176,
+    "speech_max": 0.0211
+  },
+  "16766ded-26e1-497d-9178-88fdfe8b7d1e:ff5f266e3246db052fd761b6da22f1b8d988dc262c78bfdf804052012d7c61c7:BARK": {
+    "cat_match": 0.4752,
+    "cry_max": 0.0138,
+    "dog_max": 0.9854,
+    "dog_mean": 0.7999,
+    "purity": 0.3375,
+    "siren_max": 0.0003,
+    "speech_max": 0.6117
+  },
+  "1a1652b3-8367-5c74-a44c-de912dc286fd:f4ae1f0dfdc39367e3c9135c865bac302b6f5bd6e65877ec48d2e29a388d128d:GROAN": {
+    "cat_match": 0.0918,
+    "cry_max": 0.0084,
+    "dog_max": 0.0907,
+    "dog_mean": 0.0453,
+    "purity": -0.3414,
+    "siren_max": 0.0004,
+    "speech_max": 0.4577
+  },
+  "1c5f457e-fdea-5898-a2b2-ffb114086d3f:317626900c61f29cad22af95c2aa4e922088d72f1d8a8483de72002e39e2e9df:BARK": {
+    "cat_match": 0.0553,
+    "cry_max": 0.7894,
+    "dog_max": 0.96,
+    "dog_mean": 0.4017,
+    "purity": -0.3208,
+    "siren_max": 0.2025,
+    "speech_max": 0.0304
+  },
+  "1c6987b9-091f-5269-a16d-ab73e8336458:f5ca442dbd862a3904d63e308e42c9b0e8e4afcbae90f40d86a4361a1431ffc0:WHIMPER": {
+    "cat_match": 0.3208,
+    "cry_max": 0.0023,
+    "dog_max": 0.9263,
+    "dog_mean": 0.8572,
+    "purity": 0.8413,
+    "siren_max": 0.0015,
+    "speech_max": 0.0137
+  },
+  "1da0366c-68b0-56f1-8e95-1ab26e97b998:0b8c6cbc8d6636982e1520097585702238be214a9ad24a573bfbf92c51c63d39:HOWL": {
+    "cat_match": 0.5296,
+    "cry_max": 0.0105,
+    "dog_max": 0.7398,
+    "dog_mean": 0.2495,
+    "purity": 0.0539,
+    "siren_max": 0.0042,
+    "speech_max": 0.5848
+  },
+  "1e814c1a-ffbc-5c11-b121-7e29c37698b0:c7286d2318f0fa6abcae3cdb3f3e1647e3de1e2838417a9ef21cbf7420573bb1:BARK": {
+    "cat_match": 0.539,
+    "cry_max": 0.0002,
+    "dog_max": 0.9742,
+    "dog_mean": 0.9628,
+    "purity": 1.0,
+    "siren_max": 0.0,
+    "speech_max": 0.0012
+  },
+  "1fc23ef5-da81-5069-bac9-63e57b47facb:79b25185953b3574e730b4bf9fabada7eca856410fbca744228304283a80c54c:GRUNT": {
+    "cat_match": 0.0013,
+    "cry_max": 0.089,
+    "dog_max": 0.0016,
+    "dog_mean": 0.001,
+    "purity": -0.5865,
+    "siren_max": 0.0005,
+    "speech_max": 0.619
+  },
+  "266be5df-79de-5201-81f3-6f1ee913a074:f89a94001b924f0a72e90b0d449b604c0270cda22c93f5fa072b1a60002de235:WHIMPER": {
+    "cat_match": 0.1941,
+    "cry_max": 0.0183,
+    "dog_max": 0.7937,
+    "dog_mean": 0.4173,
+    "purity": -0.3377,
+    "siren_max": 0.0008,
+    "speech_max": 0.9375
+  },
+  "2ddf3f89-322e-5d04-8d32-e56fd1c4f790:fb4b01dce8c94c07569aa966e6e3b471562cfc125073a6d470584f1cb25c2d5f:BARK": {
+    "cat_match": 0.4435,
+    "cry_max": 0.0079,
+    "dog_max": 0.9818,
+    "dog_mean": 0.7508,
+    "purity": 0.7546,
+    "siren_max": 0.0015,
+    "speech_max": 0.1332
+  },
+  "2f2ec7c3-941b-5192-9161-d8f1a8c20978:77634fa1e7791d5f2e2b584e2f3267634bd875c5419193bc67ea7d30ef2d1c71:WHIMPER": {
+    "cat_match": 0.0071,
+    "cry_max": 0.0377,
+    "dog_max": 0.0623,
+    "dog_mean": 0.0411,
+    "purity": -0.0125,
+    "siren_max": 0.033,
+    "speech_max": 0.0589
+  },
+  "2f93e105-909b-41aa-a254-e307b1c49303-ev0:a4e1d78e7f65d718f40b90c15d88ced89601fa9cae0aeb9ddcba287d5f05c257:BARK": {
+    "cat_match": 0.0822,
+    "cry_max": 0.0296,
+    "dog_max": 0.3893,
+    "dog_mean": 0.2076,
+    "purity": 0.205,
+    "siren_max": 0.0233,
+    "speech_max": 0.0649
+  },
+  "2f93e105-909b-41aa-a254-e307b1c49303-ev1:4aa739e710f9b0def5d250c69568927670d1754cdc7f2336e1c654b6dbd1e001:BARK": {
+    "cat_match": 0.0111,
+    "cry_max": 0.0302,
+    "dog_max": 0.0383,
+    "dog_mean": 0.0263,
+    "purity": -0.0446,
+    "siren_max": 0.0138,
+    "speech_max": 0.0787
+  },
+  "2f93e105-909b-41aa-a254-e307b1c49303:1c707b49c41052d0f7edcfaea41616ff4ac7758f460ef6bf320f5a63e387d6cd:BARK": {
+    "cat_match": 0.4834,
+    "cry_max": 0.0048,
+    "dog_max": 0.9884,
+    "dog_mean": 0.9054,
+    "purity": 0.9607,
+    "siren_max": 0.0009,
+    "speech_max": 0.0108
+  },
+  "36f0024a-3c26-560b-86d0-c57aaebb45cd:745eab9ffc2a4c31b570b024ea3bc6307cffa5088312ac04f33e501de0d91fbc:GRUNT": {
+    "cat_match": 0.0187,
+    "cry_max": 0.0522,
+    "dog_max": 0.1653,
+    "dog_mean": 0.0829,
+    "purity": 0.0465,
+    "siren_max": 0.0015,
+    "speech_max": 0.0548
+  },
+  "3957ac5f-0389-5c57-b98a-ad72d1ee4dd3:ff05e96413a7454e4019a93f46de41c6b453e8997e2885d29b6f6eca8fa20788:YELP": {
+    "cat_match": 0.002,
+    "cry_max": 0.1319,
+    "dog_max": 0.0115,
+    "dog_mean": 0.0072,
+    "purity": -0.3767,
+    "siren_max": 0.0004,
+    "speech_max": 0.4051
+  },
+  "3a99014a-83bc-51af-981f-d568da37ac00:c206c66505f6bd7120fb68a03e11c9b60aeb7eb5355b3a41d73169d420a08171:BARK": {
+    "cat_match": 0.6839,
+    "cry_max": 0.0007,
+    "dog_max": 0.9764,
+    "dog_mean": 0.9761,
+    "purity": 1.0,
+    "siren_max": 0.0001,
+    "speech_max": 0.0001
+  },
+  "3f38d332-3cb8-417b-90cf-79d060359aca-ev1:578d022508fe67b44eb847e41bd2816cc11afed25fd15dff2e860795791aa359:WHINE": {
+    "cat_match": 0.0014,
+    "cry_max": 0.0088,
+    "dog_max": 0.0172,
+    "dog_mean": 0.0093,
+    "purity": -0.7393,
+    "siren_max": 0.0027,
+    "speech_max": 0.7896
+  },
+  "3f38d332-3cb8-417b-90cf-79d060359aca:8e6685955b071f60a68ab2a11cbe01e4dc6529b321173704fa710dbaabfc1b5b:HOWL": {
+    "cat_match": 0.3671,
+    "cry_max": 0.0067,
+    "dog_max": 0.7314,
+    "dog_mean": 0.3563,
+    "purity": -0.0591,
+    "siren_max": 0.0072,
+    "speech_max": 0.6744
+  },
+  "416e7bc8-0acc-5b0c-a56c-e5129f4c5e11:8af32c15d8e78465fbfde7e96133a3fc362fc63ca00767f90353f0a1980dc355:BARK": {
+    "cat_match": 0.1842,
+    "cry_max": 0.0095,
+    "dog_max": 0.9892,
+    "dog_mean": 0.6981,
+    "purity": 0.7239,
+    "siren_max": 0.0005,
+    "speech_max": 0.0204
+  },
+  "45a7a22d-2ec2-5b0b-b798-894fad427897:fcf65e2225f608794387eb3e888c06d1a93dc42292035d7c70e8cf3eff3914ed:BARK": {
+    "cat_match": 0.4202,
+    "cry_max": 0.002,
+    "dog_max": 0.9883,
+    "dog_mean": 0.6596,
+    "purity": 0.824,
+    "siren_max": 0.0018,
+    "speech_max": 0.0082
+  },
+  "46a860d7-889d-56d3-9921-cc092ad4cfcc:bbe8fc7aa813e1f9932f3adeb626afbf42241780a9bd9e68e057c29bad8df9b8:HOWL": {
+    "cat_match": 0.9047,
+    "cry_max": 0.2595,
+    "dog_max": 0.9492,
+    "dog_mean": 0.6086,
+    "purity": 0.7297,
+    "siren_max": 0.054,
+    "speech_max": 0.0459
+  },
+  "49e9f15f-2bd1-5523-822c-75181d9c90d4:5457ae329c7cc83deb71de796105f4e54dfef30fb1c44fc834ee5b2f8a9eb0c8:BARK": {
+    "cat_match": 0.2202,
+    "cry_max": 0.0064,
+    "dog_max": 0.8803,
+    "dog_mean": 0.3658,
+    "purity": 0.0872,
+    "siren_max": 0.0006,
+    "speech_max": 0.5101
+  },
+  "4ae1f4d7-fbe8-47ec-a708-f9657c256373-ev0:cf4febc47aceec947ef003b269ebefa21bfed30df3834bd422ab31bde0f1ee33:BARK": {
+    "cat_match": 0.0297,
+    "cry_max": 0.0176,
+    "dog_max": 0.0914,
+    "dog_mean": 0.059,
+    "purity": -0.0542,
+    "siren_max": 0.0984,
+    "speech_max": 0.0614
+  },
+  "4ae1f4d7-fbe8-47ec-a708-f9657c256373-ev2:541e40dc7cf50decd1cb346a1f033f841f34db38cf87a7dde93e0d0692ef8158:BARK": {
+    "cat_match": 0.0541,
+    "cry_max": 0.0123,
+    "dog_max": 0.1176,
+    "dog_mean": 0.1041,
+    "purity": -0.3523,
+    "siren_max": 0.3623,
+    "speech_max": 0.0353
+  },
+  "4ae1f4d7-fbe8-47ec-a708-f9657c256373:dda7cb5262e0b41b3fde205f03ddc3c6e772603715c1b24ed51be37b43188997:BARK": {
+    "cat_match": 0.4262,
+    "cry_max": 0.0485,
+    "dog_max": 0.9504,
+    "dog_mean": 0.7444,
+    "purity": 0.7043,
+    "siren_max": 0.1209,
+    "speech_max": 0.028
+  },
+  "4b758e4e-34b0-5448-aba5-4d6af6036e2d:ecf91833bb127d33733a7f3e013d311d3ed58ec8650ab2c6d10c8a60352eb34f:WHIMPER": {
+    "cat_match": -0.2594,
+    "cry_max": 0.0009,
+    "dog_max": 0.9679,
+    "dog_mean": 0.9582,
+    "purity": 0.6522,
+    "siren_max": 0.0003,
+    "speech_max": 0.001
+  },
+  "4e2ef3eb-bdba-5943-b6e3-88b27601bc9c:530d1f3b749c97bc813bd0f530c6c20ee602bd6f64c0356c0542b3e41ffc6c50:BARK": {
+    "cat_match": 0.0272,
+    "cry_max": 0.1367,
+    "dog_max": 0.9724,
+    "dog_mean": 0.1787,
+    "purity": 0.2604,
+    "siren_max": 0.1346,
+    "speech_max": 0.0402
+  },
+  "4f5d806c-d86a-5171-adb9-46281c1c34bd:5de4f78b039d21e065f6533c20959c53cd583a3f73a5cf5f903a1eb6e07abd35:YIP": {
+    "cat_match": 0.524,
+    "cry_max": 0.0307,
+    "dog_max": 0.9488,
+    "dog_mean": 0.4791,
+    "purity": 0.7285,
+    "siren_max": 0.0084,
+    "speech_max": 0.0579
+  },
+  "5733b901-abbc-59ec-a34b-895d62c00c83:eac9806feef56000f8a09c43095d05af0e10f0e37ef9d7eaecad7a1f2bc0a183:BARK": {
+    "cat_match": 0.4335,
+    "cry_max": 0.0012,
+    "dog_max": 0.9249,
+    "dog_mean": 0.9168,
+    "purity": 0.9268,
+    "siren_max": 0.0005,
+    "speech_max": 0.0048
+  },
+  "59642f10-d4db-53c9-b850-b1987948944b:05d2b5b410c766d0a6cc443f1875de8d2befa490bc4ecbbdfaf2cc645fce4978:WHINE": {
+    "cat_match": -0.0325,
+    "cry_max": 0.0816,
+    "dog_max": 0.8779,
+    "dog_mean": 0.4434,
+    "purity": 0.14,
+    "siren_max": 0.0057,
+    "speech_max": 0.3706
+  },
+  "59dfb580-d6f5-5ab7-a957-40176b725d72:e53a8abafb3967e7aa4e99617dc4b3dc169668bf6c496cec9e96dc178674e064:BARK": {
+    "cat_match": 0.6296,
+    "cry_max": 0.0009,
+    "dog_max": 0.985,
+    "dog_mean": 0.9439,
+    "purity": 1.0,
+    "siren_max": 0.0,
+    "speech_max": 0.0014
+  },
+  "5d9012f1-e86d-552b-bc95-48a46d7381fb:5b3700d52436461792b85d7abccf6bf6e1ea41d808f9c12c670292d116c122ea:GROWL": {
+    "cat_match": 0.3506,
+    "cry_max": 0.0138,
+    "dog_max": 0.9002,
+    "dog_mean": 0.6304,
+    "purity": 0.7161,
+    "siren_max": 0.0001,
+    "speech_max": 0.0425
+  },
+  "61c317a9-6260-5f1a-b83d-5b16cccf6ccb:684d23e195f89196da8c350abf984d849db472d0af63b6e6d95af291a6e2d2e2:BARK": {
+    "cat_match": 0.0516,
+    "cry_max": 0.018,
+    "dog_max": 0.1853,
+    "dog_mean": 0.1244,
+    "purity": -0.0799,
+    "siren_max": 0.0387,
+    "speech_max": 0.2357
+  },
+  "658a6525-96d0-52bd-bbb4-6ae33b89f737:d66a5d9826bfbf32dc9093e476e194aed1baeb9eab30ef71cab958e750934477:GROAN": {
+    "cat_match": 0.7454,
+    "cry_max": 0.0038,
+    "dog_max": 0.6856,
+    "dog_mean": 0.4137,
+    "purity": 0.7461,
+    "siren_max": 0.0022,
+    "speech_max": 0.0162
+  },
+  "679fce3a-5af7-4d71-9d7e-a2f638aaac0b-ev0:8bca416c4925f1655f97a8bf8348a9701cff6615e1b4512c7b0b0b0a92a30d6b:BARK": {
+    "cat_match": 0.3665,
+    "cry_max": 0.032,
+    "dog_max": 0.9255,
+    "dog_mean": 0.463,
+    "purity": 0.3407,
+    "siren_max": 0.278,
+    "speech_max": 0.0179
+  },
+  "679fce3a-5af7-4d71-9d7e-a2f638aaac0b-ev1:b56b98b7398ed1b3fa31bc83c560550541a78243f9866b6607ad18271d837fa9:BARK": {
+    "cat_match": 0.3258,
+    "cry_max": 0.0511,
+    "dog_max": 0.9268,
+    "dog_mean": 0.4825,
+    "purity": 0.4453,
+    "siren_max": 0.1894,
+    "speech_max": 0.0197
+  },
+  "679fce3a-5af7-4d71-9d7e-a2f638aaac0b:3f3247dc0426ffe34c587e501abac0fc34fd2d7df39b92a59f8634402a9763f6:BARK": {
+    "cat_match": 0.5343,
+    "cry_max": 0.0027,
+    "dog_max": 0.9755,
+    "dog_mean": 0.7677,
+    "purity": 0.8916,
+    "siren_max": 0.0016,
+    "speech_max": 0.0376
+  },
+  "67d122b2-3f19-5077-bd9c-5b5cb12af139:3e81528fbb55c70caab0e2d1daff8ed8f30a6975ca5f6f7316b16cc7b98c8bd8:HOWL": {
+    "cat_match": 0.2456,
+    "cry_max": 0.1255,
+    "dog_max": 0.7425,
+    "dog_mean": 0.0692,
+    "purity": 0.2645,
+    "siren_max": 0.0148,
+    "speech_max": 0.1409
+  },
+  "6a47202e-9435-52f9-af3b-525dccd7aec5:75adee23df0ef640e64dbb056b4ee16d5364eca4f771254cd79bcbca4218da0e:BARK": {
+    "cat_match": 0.5577,
+    "cry_max": 0.001,
+    "dog_max": 0.9955,
+    "dog_mean": 0.9348,
+    "purity": 1.0,
+    "siren_max": 0.0006,
+    "speech_max": 0.0039
+  },
+  "6b777fbb-c8d6-5776-bbcc-9c34e30b43b6:be34b4be3e707487b768782877e127b973695a9a40ba6371c2abd57297c97190:WHINE": {
+    "cat_match": 0.4385,
+    "cry_max": 0.0189,
+    "dog_max": 0.8945,
+    "dog_mean": 0.8291,
+    "purity": 0.8595,
+    "siren_max": 0.0008,
+    "speech_max": 0.0252
+  },
+  "6d5f2dc6-ee2d-5793-95fb-dbc81efd97b8:a1d6dbabfdcf304feddc031cd7a60872c55b63af97e116fbe1fcc41945c5faf2:GRUNT": {
+    "cat_match": -0.0001,
+    "cry_max": 0.0049,
+    "dog_max": 0.0033,
+    "dog_mean": 0.0029,
+    "purity": -0.0172,
+    "siren_max": 0.0028,
+    "speech_max": 0.0206
+  },
+  "6e07fd2e-7ee2-4112-8504-d9f79bc6a5bf-ev0:a6fe1a925f58c9e32a71655bbb9a9e19a68ae861f2ffdc65e80e92c75f465567:BARK": {
+    "cat_match": 0.3691,
+    "cry_max": 0.0316,
+    "dog_max": 0.9609,
+    "dog_mean": 0.5489,
+    "purity": 0.55,
+    "siren_max": 0.1555,
+    "speech_max": 0.0306
+  },
+  "6e07fd2e-7ee2-4112-8504-d9f79bc6a5bf-ev1:5f73785d0744d648d893a838d7bae48d3e58290ce9808ca6a8ec68a9438c2b68:BARK": {
+    "cat_match": 0.337,
+    "cry_max": 0.0093,
+    "dog_max": 0.9213,
+    "dog_mean": 0.5156,
+    "purity": 0.471,
+    "siren_max": 0.1834,
+    "speech_max": 0.0412
+  },
+  "6e07fd2e-7ee2-4112-8504-d9f79bc6a5bf:9bd16e0609b85e416d9de191828d39598692eba3528567bea88a4bff6ce716bf:BARK": {
+    "cat_match": 0.5981,
+    "cry_max": 0.0116,
+    "dog_max": 0.9757,
+    "dog_mean": 0.8605,
+    "purity": 0.9852,
+    "siren_max": 0.0004,
+    "speech_max": 0.0122
+  },
+  "70c63aee-dd97-5f45-9293-872ddb5e713c:9a1c51b64420ddcad2c4806da36cbf977a8583b33308f0592755db678fbf5536:HOWL": {
+    "cat_match": 1.1912,
+    "cry_max": 0.0015,
+    "dog_max": 0.9854,
+    "dog_mean": 0.9673,
+    "purity": 1.0,
+    "siren_max": 0.0074,
+    "speech_max": 0.0026
+  },
+  "7490ef24-7e67-5610-8850-b430eec6afbd:d730f5e4b5f852cd27fe4365442948dbb50b28c5ef39728ad80b8493d689320e:YIP": {
+    "cat_match": 0.1823,
+    "cry_max": 0.3252,
+    "dog_max": 0.9296,
+    "dog_mean": 0.4389,
+    "purity": 0.2496,
+    "siren_max": 0.0135,
+    "speech_max": 0.1198
+  },
+  "759b5c52-6cca-48e8-8e32-a92f21474231-ev0:2003110497cde140fc1bc18d7b2d28729609fd3cd5134b14699d696c3c2d4aef:BARK": {
+    "cat_match": 0.5055,
+    "cry_max": 0.0077,
+    "dog_max": 0.9641,
+    "dog_mean": 0.7051,
+    "purity": 0.825,
+    "siren_max": 0.0357,
+    "speech_max": 0.0603
+  },
+  "759b5c52-6cca-48e8-8e32-a92f21474231-ev1:391760cdc48b70d40efb398ca8d34796ac903ce7ce2bc0d2b83dd56df82e6843:BARK": {
+    "cat_match": 0.2993,
+    "cry_max": 0.02,
+    "dog_max": 0.8028,
+    "dog_mean": 0.4087,
+    "purity": 0.5061,
+    "siren_max": 0.0729,
+    "speech_max": 0.0573
+  },
+  "759b5c52-6cca-48e8-8e32-a92f21474231:74b2a71db7ce129f89c3bc396c4022e228d69a05067086225e71af8f4d285521:BARK": {
+    "cat_match": 0.3443,
+    "cry_max": 0.0018,
+    "dog_max": 0.99,
+    "dog_mean": 0.9743,
+    "purity": 0.938,
+    "siren_max": 0.0014,
+    "speech_max": 0.0008
+  },
+  "7e3ddc6d-44b1-5b13-a0b8-4aa758abbe69:06adb7edecca4330671aec2a6919c60900839b113ae5c229007de3267b8d5480:YIP": {
+    "cat_match": 0.1109,
+    "cry_max": 0.0032,
+    "dog_max": 0.9438,
+    "dog_mean": 0.8748,
+    "purity": 0.7704,
+    "siren_max": 0.0003,
+    "speech_max": 0.0022
+  },
+  "7f72db5f-8f04-4e67-b680-54c99cfb4e70-ev0:ac912ac71444cea86991db344a01028d4ff177fc5f48be537d8c07742714417e:BARK": {
+    "cat_match": 0.13,
+    "cry_max": 0.0428,
+    "dog_max": 0.5087,
+    "dog_mean": 0.2645,
+    "purity": 0.2398,
+    "siren_max": 0.0902,
+    "speech_max": 0.0478
+  },
+  "7f72db5f-8f04-4e67-b680-54c99cfb4e70-ev1:f4066f401d00c01433eaf9edea1fb59955ed86d8874539245800f33a14706a39:BARK": {
+    "cat_match": 0.05,
+    "cry_max": 0.0321,
+    "dog_max": 0.3246,
+    "dog_mean": 0.1697,
+    "purity": 0.1049,
+    "siren_max": 0.0839,
+    "speech_max": 0.0402
+  },
+  "7f72db5f-8f04-4e67-b680-54c99cfb4e70-ev41:afdcb422d142534e777b476109ae830c9a31f0f92991a2e0e7b67fbf4701a896:YIP": {
+    "cat_match": 0.0033,
+    "cry_max": 0.0131,
+    "dog_max": 0.0394,
+    "dog_mean": 0.0204,
+    "purity": -0.1486,
+    "siren_max": 0.0382,
+    "speech_max": 0.1822
+  },
+  "7f72db5f-8f04-4e67-b680-54c99cfb4e70-ev42:9dacbb8591dfdd112e3423cc5c14fa964f1157434796a71e52f19e9c696c177c:YIP": {
+    "cat_match": 0.0092,
+    "cry_max": 0.0511,
+    "dog_max": 0.0832,
+    "dog_mean": 0.0499,
+    "purity": -0.0609,
+    "siren_max": 0.0909,
+    "speech_max": 0.0625
+  },
+  "7f72db5f-8f04-4e67-b680-54c99cfb4e70:d7db093011db65261197a443bcd72be1d268a40ddf53dc313a56b79fee117f2f:BARK": {
+    "cat_match": 0.5306,
+    "cry_max": 0.0038,
+    "dog_max": 0.9677,
+    "dog_mean": 0.8868,
+    "purity": 0.9667,
+    "siren_max": 0.0016,
+    "speech_max": 0.0103
+  },
+  "7fce9e52-2ed1-502e-8956-e78b07ac3e31:0f9f445dbbfc1b3afc0113b5020ff91780348fb34fe6bd0813f6ca9afdce3a69:BARK": {
+    "cat_match": 0.6346,
+    "cry_max": 0.0055,
+    "dog_max": 0.9426,
+    "dog_mean": 0.8653,
+    "purity": 0.9817,
+    "siren_max": 0.0121,
+    "speech_max": 0.0244
+  },
+  "847fb4df-7ba0-5728-baa2-08d7dddd2137:3009106fee89438c5abdeb4b74fa984806f08c35a1c0abe684b3340ffe47da02:BARK": {
+    "cat_match": 0.4485,
+    "cry_max": 0.0024,
+    "dog_max": 0.9833,
+    "dog_mean": 0.8363,
+    "purity": 0.8623,
+    "siren_max": 0.0008,
+    "speech_max": 0.0633
+  },
+  "861717f6-ded1-4623-a9cf-bbf3e4d264a4-ev0:b3068036e4d794d5e34ad344b4d61801f81b4baec7d1b0c11fbcdfd29877772e:BARK": {
+    "cat_match": 0.2908,
+    "cry_max": 0.0248,
+    "dog_max": 0.8266,
+    "dog_mean": 0.4196,
+    "purity": 0.5539,
+    "siren_max": 0.0413,
+    "speech_max": 0.058
+  },
+  "861717f6-ded1-4623-a9cf-bbf3e4d264a4-ev1:f3b8dc7351723fdc3087cce786b9911bc69f5846940bc89496ba35b09fb2a67e:BARK": {
+    "cat_match": 0.0041,
+    "cry_max": 0.0083,
+    "dog_max": 0.0241,
+    "dog_mean": 0.0132,
+    "purity": -0.2006,
+    "siren_max": 0.0089,
+    "speech_max": 0.2282
+  },
+  "861717f6-ded1-4623-a9cf-bbf3e4d264a4:47f8bb62a3f9e18de62d6bebe33731d71deff49a1b52be285396a0a84a6ca315:BARK": {
+    "cat_match": 0.6381,
+    "cry_max": 0.0028,
+    "dog_max": 0.9832,
+    "dog_mean": 0.8738,
+    "purity": 1.0,
+    "siren_max": 0.0035,
+    "speech_max": 0.0009
+  },
+  "8f7143a0-49a9-58c9-9ae1-3550a38e766e:0305158bd4a1e187e345e148479d583cca2c4c6e8e639ece44a75d35535778eb:YELP": {
+    "cat_match": -0.1329,
+    "cry_max": 0.0005,
+    "dog_max": 0.9739,
+    "dog_mean": 0.9692,
+    "purity": 0.7156,
+    "siren_max": 0.0012,
+    "speech_max": 0.0008
+  },
+  "956c1485-ea1a-40ae-901d-c7f4ef507da0-ev0:6c7d1544653893dc0d97ae6bf2988e6a05f7056a689997812fb6527077a80089:BARK": {
+    "cat_match": 0.2936,
+    "cry_max": 0.0891,
+    "dog_max": 0.8926,
+    "dog_mean": 0.4659,
+    "purity": 0.5569,
+    "siren_max": 0.0273,
+    "speech_max": 0.0918
+  },
+  "956c1485-ea1a-40ae-901d-c7f4ef507da0-ev1:9c9c3612006748da24dde41502796e030e00f953cd4e71296cb389204026785f:BARK": {
+    "cat_match": 0.0011,
+    "cry_max": 0.0071,
+    "dog_max": 0.0124,
+    "dog_mean": 0.0072,
+    "purity": -0.1066,
+    "siren_max": 0.0619,
+    "speech_max": 0.1207
+  },
+  "956c1485-ea1a-40ae-901d-c7f4ef507da0:bd6fb8748c0534fcd90b347ec07a1ec022618d68375b3af72f930bc565c3b6bc:BARK": {
+    "cat_match": 0.1025,
+    "cry_max": 0.0096,
+    "dog_max": 0.413,
+    "dog_mean": 0.281,
+    "purity": 0.2653,
+    "siren_max": 0.0292,
+    "speech_max": 0.0546
+  },
+  "9984eeb8-a0cb-5836-995a-11936c528201:f66003ddf2d6200cb996ff93a38523baabe1eb699db44059277c2db668aea107:HOWL": {
+    "cat_match": 0.9138,
+    "cry_max": 0.3781,
+    "dog_max": 0.9854,
+    "dog_mean": 0.6291,
+    "purity": 0.6262,
+    "siren_max": 0.0744,
+    "speech_max": 0.0091
+  },
+  "9b6d15e7-7e93-55e4-9a17-afebd8e1d895:6cb466d828a74c3d6fa66c70cc9a9eae5489e95cfb87eeaadf38f336a22fb060:WHIMPER": {
+    "cat_match": 0.4616,
+    "cry_max": 0.0008,
+    "dog_max": 0.8347,
+    "dog_mean": 0.7892,
+    "purity": 0.8509,
+    "siren_max": 0.0,
+    "speech_max": 0.0043
+  },
+  "9b74c1b8-233f-5871-969a-ee0d1824c135:69b96694f33d275b0b96c2f6303c84f66a426130317ec7af9046becc109d4269:HOWL": {
+    "cat_match": 0.9798,
+    "cry_max": 0.0818,
+    "dog_max": 0.9877,
+    "dog_mean": 0.6846,
+    "purity": 1.0,
+    "siren_max": 0.0355,
+    "speech_max": 0.0101
+  },
+  "9d4238db-2e54-544b-ade6-32825fa7a1f6:5181be778e12e593f6dd4d73cadfdffc8abc692f4b6ee8d43cadeff4dc645408:BARK": {
+    "cat_match": 0.4688,
+    "cry_max": 0.0806,
+    "dog_max": 0.9852,
+    "dog_mean": 0.8373,
+    "purity": 0.8438,
+    "siren_max": 0.0071,
+    "speech_max": 0.0934
+  },
+  "a0f4621b-e7a0-5656-b4e6-ddafd7da0a9e:76068b948e38d53135f7d1706b4726eb8bcbd22d31918eaf4fcae9fb3ef68e9c:BARK": {
+    "cat_match": 0.4919,
+    "cry_max": 0.0007,
+    "dog_max": 0.9789,
+    "dog_mean": 0.8788,
+    "purity": 0.9549,
+    "siren_max": 0.0,
+    "speech_max": 0.0047
+  },
+  "a358946d-2cc8-56b9-ae81-adf8519ca40b:b30d1dcb48ebb048c66c7c43b44453413ef3f8b041efe4e10e9424ebce4047db:YELP": {
+    "cat_match": 0.2787,
+    "cry_max": 0.0244,
+    "dog_max": 0.9408,
+    "dog_mean": 0.7948,
+    "purity": 0.7857,
+    "siren_max": 0.0013,
+    "speech_max": 0.0105
+  },
+  "a3c7a127-0a1e-5a38-831c-fbb7c4731182:597c66de4d3da423e51f9f96ec84977506c84fbd40012d4f1ace8dfb47753469:GROAN": {
+    "cat_match": -0.1458,
+    "cry_max": 0.0026,
+    "dog_max": 0.8559,
+    "dog_mean": 0.8444,
+    "purity": 0.6099,
+    "siren_max": 0.0032,
+    "speech_max": 0.0037
+  },
+  "a7bb5694-5266-587e-bc61-5bc57225827f:e7ad02f8cba50e9067c7ba34da3a0ff14aa58500ff7f71b5e1f717a4ec88f87d:BARK": {
+    "cat_match": 0.2101,
+    "cry_max": 0.1849,
+    "dog_max": 0.9574,
+    "dog_mean": 0.4635,
+    "purity": 0.4362,
+    "siren_max": 0.1241,
+    "speech_max": 0.0775
+  },
+  "a7eb9db5-ce73-44ed-a358-1f93592b7fe0-ev10:92a179d9de5bfbfc901ab24c7e9fdd6f3c70ddfde1e796a43d579009c9a2e802:WHINE": {
+    "cat_match": 0.0002,
+    "cry_max": 0.0267,
+    "dog_max": 0.0076,
+    "dog_mean": 0.0054,
+    "purity": -0.2652,
+    "siren_max": 0.2108,
+    "speech_max": 0.0359
+  },
+  "a7eb9db5-ce73-44ed-a358-1f93592b7fe0-ev1:ebac0bd5fdcdc239f12eaa6a14542873ff32a71ec4af5c8513d84af3f0a85266:BARK": {
+    "cat_match": 0.1413,
+    "cry_max": 0.0345,
+    "dog_max": 0.3791,
+    "dog_mean": 0.3586,
+    "purity": 0.3019,
+    "siren_max": 0.0181,
+    "speech_max": 0.0587
+  },
+  "a7eb9db5-ce73-44ed-a358-1f93592b7fe0-ev2:4d815cc3c14826774e608ddbb8cde2c5db2a6242581b1239e8e030d15a461b40:YIP": {
+    "cat_match": 0.0088,
+    "cry_max": 0.0178,
+    "dog_max": 0.0216,
+    "dog_mean": 0.0111,
+    "purity": -0.0207,
+    "siren_max": 0.0279,
+    "speech_max": 0.0392
+  },
+  "a7eb9db5-ce73-44ed-a358-1f93592b7fe0-ev3:ddbde28647332a6bd7fca0fe94ee571d252a67add67ead69c29f1321fe636a09:WHINE": {
+    "cat_match": 0.0315,
+    "cry_max": 0.5586,
+    "dog_max": 0.1321,
+    "dog_mean": 0.0682,
+    "purity": -0.5192,
+    "siren_max": 0.0333,
+    "speech_max": 0.0615
+  },
+  "a7eb9db5-ce73-44ed-a358-1f93592b7fe0-ev9:1aa842fb54ed10926e32bbf08a11e4a5c5dc5ec5577d6f0a3219f2cec2ffccba:WHINE": {
+    "cat_match": 0.0003,
+    "cry_max": 0.0351,
+    "dog_max": 0.0116,
+    "dog_mean": 0.0059,
+    "purity": -0.0451,
+    "siren_max": 0.0405,
+    "speech_max": 0.0229
+  },
+  "a7eb9db5-ce73-44ed-a358-1f93592b7fe0:f509ba3fc8de5e560deae089fb1a3f41e057392a17aa033b39fb498cc1f1f705:BARK": {
+    "cat_match": 0.0825,
+    "cry_max": 0.6346,
+    "dog_max": 0.8729,
+    "dog_mean": 0.1772,
+    "purity": -0.2709,
+    "siren_max": 0.0827,
+    "speech_max": 0.2218
+  },
+  "aa9b55a2-bb6f-56d1-9470-5a37784db79f:4aa2543426b2a5eab195f0e9a32f5d3bd8a2f37586e09951dd054e101a62c5fb:GROWL": {
+    "cat_match": -0.0,
+    "cry_max": 0.1276,
+    "dog_max": 0.0,
+    "dog_mean": 0.0,
+    "purity": -0.1393,
+    "siren_max": 0.0005,
+    "speech_max": 0.0027
+  },
+  "ae4aa03f-ca24-4e23-87e5-2e0d8c9e5a0b-ev0:c080db7bfca39e22131cc3e35f260ca36db3e64d7710ad9b271683280792c365:BARK": {
+    "cat_match": 0.0208,
+    "cry_max": 0.0433,
+    "dog_max": 0.0789,
+    "dog_mean": 0.0481,
+    "purity": -0.051,
+    "siren_max": 0.0854,
+    "speech_max": 0.0667
+  },
+  "ae4aa03f-ca24-4e23-87e5-2e0d8c9e5a0b-ev1:88abcf507bd52cd37ee2bd977a13352b07dca6f4bd41e9b569f56b7e8d3e9932:BARK": {
+    "cat_match": 0.0118,
+    "cry_max": 0.0283,
+    "dog_max": 0.0694,
+    "dog_mean": 0.0407,
+    "purity": -0.0835,
+    "siren_max": 0.1025,
+    "speech_max": 0.0595
+  },
+  "ae4aa03f-ca24-4e23-87e5-2e0d8c9e5a0b:c1508e45d7ac1247c2846708dfe5bc7fd19598a452036e88125aec1b44d32052:BARK": {
+    "cat_match": 0.4132,
+    "cry_max": 0.0065,
+    "dog_max": 0.964,
+    "dog_mean": 0.8198,
+    "purity": 0.876,
+    "siren_max": 0.0019,
+    "speech_max": 0.0171
+  },
+  "b5a5ee26-9e9a-5f5b-b415-213eabbd8f8e:e628bd4da8cdc31390555fa8fffc1b1eb01e7f03edcd748e6fc46203f59f2da5:BARK": {
+    "cat_match": 0.4131,
+    "cry_max": 0.0064,
+    "dog_max": 0.9747,
+    "dog_mean": 0.7764,
+    "purity": 0.5904,
+    "siren_max": 0.0027,
+    "speech_max": 0.3011
+  },
+  "b836735c-d259-553c-85ac-7b91cf4fa599:aabf93a7d0461964beaa5acfb2bfcb8307cd9a96a34ebeb864f3205460339f44:PANT": {
+    "cat_match": 0.3152,
+    "cry_max": 0.0126,
+    "dog_max": 0.4874,
+    "dog_mean": 0.2027,
+    "purity": -0.0383,
+    "siren_max": 0.0003,
+    "speech_max": 0.4652
+  },
+  "ba065483-4de0-5016-81b6-1c93ec46167e:a9ebba1f8304eb88d2a881f0aa1b80c7794f0cc40724ca4bb07dbc6f3df84a25:WHINE": {
+    "cat_match": 0.4833,
+    "cry_max": 0.0038,
+    "dog_max": 0.8957,
+    "dog_mean": 0.8717,
+    "purity": 0.9116,
+    "siren_max": 0.0003,
+    "speech_max": 0.0123
+  },
+  "bb1a8a8e-e788-4899-85ed-84598ce93c30-ev0:255edbd2ded302005693df2bb3fffedd453c1c0cc081f79b98f21a56a3dbea48:BARK": {
+    "cat_match": 0.0196,
+    "cry_max": 0.0243,
+    "dog_max": 0.0923,
+    "dog_mean": 0.0592,
+    "purity": -0.2679,
+    "siren_max": 0.2617,
+    "speech_max": 0.0187
+  },
+  "bb1a8a8e-e788-4899-85ed-84598ce93c30-ev1:1dc54f69cc7d053d9d2ea815061f40e15e9aad7142dbb1a00bfefb2ccabdceaf:BARK": {
+    "cat_match": 0.3275,
+    "cry_max": 0.0265,
+    "dog_max": 0.8077,
+    "dog_mean": 0.4959,
+    "purity": 0.4972,
+    "siren_max": 0.1216,
+    "speech_max": 0.0374
+  },
+  "bb1a8a8e-e788-4899-85ed-84598ce93c30:88715e7f6cdc38c64013222ca993fa28c2a342d1747ba1b516c0aaa5b64d6c02:BARK": {
+    "cat_match": 0.3401,
+    "cry_max": 0.1629,
+    "dog_max": 0.9545,
+    "dog_mean": 0.416,
+    "purity": -0.0489,
+    "siren_max": 0.5639,
+    "speech_max": 0.0067
+  },
+  "bcdb5efe-69f8-5cbe-9397-e7ff9da34beb:c42e004e9f58a58f0fbdd889f93d0323248ee5e60ffef0c85a8af3d667da2af5:CRY": {
+    "cat_match": -0.3288,
+    "cry_max": 0.0006,
+    "dog_max": 0.9826,
+    "dog_mean": 0.9742,
+    "purity": 0.6337,
+    "siren_max": 0.0,
+    "speech_max": 0.0002
+  },
+  "c0575f0c-ba0f-4e80-ba6c-0f8b6f411fb4-ev0:8077b0edfcee4b23cd8aa3baf850ef2a7e21ea13b91ae368158c7b93f072d5e0:BARK": {
+    "cat_match": 0.3002,
+    "cry_max": 0.0407,
+    "dog_max": 0.7913,
+    "dog_mean": 0.4646,
+    "purity": 0.4806,
+    "siren_max": 0.1095,
+    "speech_max": 0.0216
+  },
+  "c0575f0c-ba0f-4e80-ba6c-0f8b6f411fb4-ev1:3dba95b4d975e8445891f97ae51189510535df29e138d318e5b76477a619e45d:BARK": {
+    "cat_match": 0.4187,
+    "cry_max": 0.0259,
+    "dog_max": 0.8285,
+    "dog_mean": 0.6549,
+    "purity": 0.709,
+    "siren_max": 0.05,
+    "speech_max": 0.0173
+  },
+  "c0575f0c-ba0f-4e80-ba6c-0f8b6f411fb4:728ce20e3a718c0d9a42f8b7898d4a943b594524f4f84286e1abb515807cd235:BARK": {
+    "cat_match": 0.7461,
+    "cry_max": 0.0027,
+    "dog_max": 0.9945,
+    "dog_mean": 0.9387,
+    "purity": 1.0,
+    "siren_max": 0.0097,
+    "speech_max": 0.0541
+  },
+  "c1f1cebe-7e0d-520b-b412-e4c9a161a036:053f0af75f9b6fd44f861dbe5fae4338ef54a5aa55a481fef4183002e99b0f77:YELP": {
+    "cat_match": 0.1062,
+    "cry_max": 0.0166,
+    "dog_max": 0.7685,
+    "dog_mean": 0.4948,
+    "purity": 0.4266,
+    "siren_max": 0.0,
+    "speech_max": 0.1187
+  },
+  "c5269570-62cf-5de2-96ce-edc6f680b5ce:8b6c56d09047bae9edca31449bb86c837bb08e710ebef8126078cf15413a73c4:CRY": {
+    "cat_match": 0.0589,
+    "cry_max": 0.013,
+    "dog_max": 0.3332,
+    "dog_mean": 0.2579,
+    "purity": 0.2161,
+    "siren_max": 0.0012,
+    "speech_max": 0.0454
+  },
+  "c52b76bc-72fd-5ec3-b1b0-060f4ea364c8:f9add09bb391d72fbdc55e6c51608e1e15b382912382e16a7c8efd0e50806340:YELP": {
+    "cat_match": 0.0008,
+    "cry_max": 0.3582,
+    "dog_max": 0.0042,
+    "dog_mean": 0.0025,
+    "purity": -0.3883,
+    "siren_max": 0.0027,
+    "speech_max": 0.071
+  },
+  "c53bcb8e-3271-4f46-a027-ef62533ba598-ev0:072b67d75a40a76c38ff8bf38c7b848656612de7c28c6f722566e3dd8ac74867:BARK": {
+    "cat_match": 0.3061,
+    "cry_max": 0.0121,
+    "dog_max": 0.9246,
+    "dog_mean": 0.4875,
+    "purity": 0.5393,
+    "siren_max": 0.0024,
+    "speech_max": 0.1489
+  },
+  "c53bcb8e-3271-4f46-a027-ef62533ba598-ev1:934fb3477fa6e7e7584b1b4fff58078da56c3dce11414d33bab6c170fb240c78:BARK": {
+    "cat_match": 0.0643,
+    "cry_max": 0.0419,
+    "dog_max": 0.3536,
+    "dog_mean": 0.1786,
+    "purity": 0.0453,
+    "siren_max": 0.1464,
+    "speech_max": 0.0503
+  },
+  "c53bcb8e-3271-4f46-a027-ef62533ba598:99838ff804e6ea7d7e91b606d1cade6ab2242742d043b62325ac578ccb59fd0c:BARK": {
+    "cat_match": 0.4426,
+    "cry_max": 0.0087,
+    "dog_max": 0.9674,
+    "dog_mean": 0.5876,
+    "purity": 0.7312,
+    "siren_max": 0.0129,
+    "speech_max": 0.0747
+  },
+  "c58edd31-ff30-58fd-a1bf-1495dbdd4520:a79edc6e952947ada9de79d943cc0c41656505b16ce553935e7e0af483fea036:WHINE": {
+    "cat_match": -0.0129,
+    "cry_max": 0.0772,
+    "dog_max": 0.5574,
+    "dog_mean": 0.3058,
+    "purity": 0.2299,
+    "siren_max": 0.009,
+    "speech_max": 0.1022
+  },
+  "ceb13150-1785-5659-b00e-c338fdfa759d:9830e529621458dd3d1c9999ae472a2a1336481bc2b7a4f56fa77b98d34aa785:BARK": {
+    "cat_match": 0.5759,
+    "cry_max": 0.0014,
+    "dog_max": 0.9372,
+    "dog_mean": 0.9037,
+    "purity": 0.991,
+    "siren_max": 0.001,
+    "speech_max": 0.0031
+  },
+  "cf3bd563-e64f-58a6-9a94-79d137a094dd:76d319eaa7fa159e248ce7450d39b662cbcb59142011c08b6fd8f8fcbb611d49:BARK": {
+    "cat_match": 0.7872,
+    "cry_max": 0.0053,
+    "dog_max": 0.9704,
+    "dog_mean": 0.937,
+    "purity": 1.0,
+    "siren_max": 0.0147,
+    "speech_max": 0.0162
+  },
+  "d042b49d-0d22-5447-93ee-96c8ce601082:0e1f69ca0c2f4468e53bd97a8962ad500d5ecd01e0d6f339a5db75257e6a99f5:BARK": {
+    "cat_match": 0.6381,
+    "cry_max": 0.0049,
+    "dog_max": 0.9858,
+    "dog_mean": 0.9574,
+    "purity": 1.0,
+    "siren_max": 0.0009,
+    "speech_max": 0.0029
+  },
+  "d0b665bf-8dd0-4e89-b12d-4b3c4998f705-ev2:327e6d2a3d40e4f18cf3e4642542d4ffe1831b1888a802466e8ed4e2c02a7e9d:BARK": {
+    "cat_match": 0.611,
+    "cry_max": 0.0028,
+    "dog_max": 0.9147,
+    "dog_mean": 0.8626,
+    "purity": 0.9615,
+    "siren_max": 0.017,
+    "speech_max": 0.0126
+  },
+  "d0b665bf-8dd0-4e89-b12d-4b3c4998f705-ev3:edaf43e5d2cc28374f68da5cf343c13fb559ccb895bdea0f590437f6f971c0d8:BARK": {
+    "cat_match": 0.2334,
+    "cry_max": 0.0161,
+    "dog_max": 0.7021,
+    "dog_mean": 0.425,
+    "purity": 0.384,
+    "siren_max": 0.1232,
+    "speech_max": 0.0378
+  },
+  "d0b665bf-8dd0-4e89-b12d-4b3c4998f705:6df86f9508c3a241392c6c5a09e2d6d423c5b20d45c03bcb581a66e16c6aaab4:BARK": {
+    "cat_match": 0.2735,
+    "cry_max": 0.016,
+    "dog_max": 0.9873,
+    "dog_mean": 0.4393,
+    "purity": 0.637,
+    "siren_max": 0.0139,
+    "speech_max": 0.0308
+  },
+  "d2a31b86-07bf-56ab-a7cc-2b41c615a2ff:2b4690f1abfb00233babd1abf6a19f67bbcaf297a7b145805a9d1d47733e5099:BARK": {
+    "cat_match": 0.5755,
+    "cry_max": 0.0049,
+    "dog_max": 0.9963,
+    "dog_mean": 0.8912,
+    "purity": 0.7578,
+    "siren_max": 0.0006,
+    "speech_max": 0.2641
+  },
+  "d954e836-8a4b-52a0-b1fe-c6fe74c7f1a4:2971cbd46b30b16be209ea28f135cfe533aebe94b70353957bf2320a68b59901:BARK": {
+    "cat_match": 0.7395,
+    "cry_max": 0.0006,
+    "dog_max": 0.9946,
+    "dog_mean": 0.9705,
+    "purity": 1.0,
+    "siren_max": 0.0001,
+    "speech_max": 0.0023
+  },
+  "de8c65d9-4d10-50b2-b3c9-4b110373e6db:7ad915e0ccd95d5846b27c97b0cf0c25474754679585d911d80a9d7fa3406381:BARK": {
+    "cat_match": 0.6671,
+    "cry_max": 0.0005,
+    "dog_max": 0.982,
+    "dog_mean": 0.9797,
+    "purity": 1.0,
+    "siren_max": 0.0,
+    "speech_max": 0.0003
+  },
+  "e4f5a533-8076-5803-a0d1-9e3d3f121fa3:e708421038a02058b286963cfb43939dad6d9c95c0de2a462de7d90bcbb37620:YIP": {
+    "cat_match": 0.1826,
+    "cry_max": 0.0098,
+    "dog_max": 0.5074,
+    "dog_mean": 0.3275,
+    "purity": 0.3633,
+    "siren_max": 0.0309,
+    "speech_max": 0.0462
+  },
+  "e669ac70-11b6-51a3-9180-445b1e5422df:371e796cb045d6ce50c6c824dd5ce6e36e2c3b296a402caa5043d39e6ec9282d:WHIMPER": {
+    "cat_match": 0.0632,
+    "cry_max": 0.1519,
+    "dog_max": 0.8835,
+    "dog_mean": 0.6238,
+    "purity": 0.4524,
+    "siren_max": 0.006,
+    "speech_max": 0.1399
+  },
+  "e8a281f2-7433-49dd-a983-354fae4264ce-ev0:deaaedd9b4a7ad752624f2a2ff7cae44f2397fe650220753de7b38d1b335f7b1:BARK": {
+    "cat_match": 0.3111,
+    "cry_max": 0.022,
+    "dog_max": 0.8723,
+    "dog_mean": 0.4456,
+    "purity": 0.5466,
+    "siren_max": 0.0635,
+    "speech_max": 0.1044
+  },
+  "e8a281f2-7433-49dd-a983-354fae4264ce-ev1:4d414a8c21e9b5f2c15c46ed5891003a7867cc322c6a7577ccd627cee53b7439:BARK": {
+    "cat_match": 0.3155,
+    "cry_max": 0.0234,
+    "dog_max": 0.8134,
+    "dog_mean": 0.4132,
+    "purity": 0.5645,
+    "siren_max": 0.0375,
+    "speech_max": 0.0408
+  },
+  "e8a281f2-7433-49dd-a983-354fae4264ce:85161c479ffa2a5a7ba02a3097bb24d9a531f1596b4ece4ca308f765596ea1d8:BARK": {
+    "cat_match": 0.4773,
+    "cry_max": 0.0029,
+    "dog_max": 0.9788,
+    "dog_mean": 0.8942,
+    "purity": 0.9566,
+    "siren_max": 0.0017,
+    "speech_max": 0.0025
+  },
+  "e8f6c7b8-b4cd-46d7-90b7-3fb175587629-ev0:9312a9ab6e5d9e9e8e312914fcf4d2bd1f28068b7be9f9d8cd66df61b8f05c69:BARK": {
+    "cat_match": 0.3535,
+    "cry_max": 0.025,
+    "dog_max": 0.9718,
+    "dog_mean": 0.508,
+    "purity": 0.5187,
+    "siren_max": 0.163,
+    "speech_max": 0.0114
+  },
+  "e8f6c7b8-b4cd-46d7-90b7-3fb175587629-ev1:3980232b00f2a5c1e984cab2468e433bcd5764b3116ee9781803cb5871c753e1:BARK": {
+    "cat_match": 0.0177,
+    "cry_max": 0.0283,
+    "dog_max": 0.0746,
+    "dog_mean": 0.0455,
+    "purity": -0.0445,
+    "siren_max": 0.0772,
+    "speech_max": 0.0304
+  },
+  "e8f6c7b8-b4cd-46d7-90b7-3fb175587629:a6fe564c0fbd107bd48726c65ae6c6a41db8a03ec44a3a9ce73fb42d113574ab:BARK": {
+    "cat_match": 0.3869,
+    "cry_max": 0.0672,
+    "dog_max": 0.9373,
+    "dog_mean": 0.8673,
+    "purity": 0.819,
+    "siren_max": 0.002,
+    "speech_max": 0.0127
+  },
+  "e9277bf1-23e4-50b9-958e-372981c9a73e:8131154d5cd37d0813718defbc9b84de269805dbbb69af1e4e27270945f8e233:CRY": {
+    "cat_match": -0.2572,
+    "cry_max": 0.0004,
+    "dog_max": 0.9656,
+    "dog_mean": 0.9585,
+    "purity": 0.6532,
+    "siren_max": 0.0001,
+    "speech_max": 0.0002
+  },
+  "ef2641ac-bb36-532b-8758-6d7de733effc:448bc29f8b95d523c0952b72d05c0ed34de7fe51fcf8e80755816d1af424eb7f:BARK": {
+    "cat_match": 0.0526,
+    "cry_max": 0.0365,
+    "dog_max": 0.9928,
+    "dog_mean": 0.162,
+    "purity": -0.1967,
+    "siren_max": 0.1201,
+    "speech_max": 0.6745
+  },
+  "efdb0a8d-dbad-50fc-a481-12e3c0c189fd:c2b022230664834170fcb58b54d00501987f3f85717173c8cbf31a4006cf857d:GRUNT": {
+    "cat_match": 0.5953,
+    "cry_max": 0.0133,
+    "dog_max": 0.9918,
+    "dog_mean": 0.6143,
+    "purity": 0.877,
+    "siren_max": 0.005,
+    "speech_max": 0.0112
+  },
+  "f17da90d-7b28-4df5-8e69-2c885848104d-ev0:21cc71c690ec5a34827b91454c4e145e6bdda06ef1a7a90a9b14e350574fbc54:HOWL": {
+    "cat_match": 0.1007,
+    "cry_max": 0.0392,
+    "dog_max": 0.3207,
+    "dog_mean": 0.2307,
+    "purity": 0.1935,
+    "siren_max": 0.001,
+    "speech_max": 0.0714
+  },
+  "f17da90d-7b28-4df5-8e69-2c885848104d:6d6cfc58edce3c3f973aa923c2f2b889d7e3731010348131f311be9234cd3562:HOWL": {
+    "cat_match": 0.2627,
+    "cry_max": 0.0078,
+    "dog_max": 0.5737,
+    "dog_mean": 0.3866,
+    "purity": 0.3091,
+    "siren_max": 0.0042,
+    "speech_max": 0.1936
+  },
+  "f1c150b9-0603-55b6-9114-be30c04637f0:a4ba0807816c93000d501cada38fa9cd30fa6f9db3fff2bb1653dfb6a2b51814:GROAN": {
+    "cat_match": 0.0007,
+    "cry_max": 0.0286,
+    "dog_max": 0.1145,
+    "dog_mean": 0.0573,
+    "purity": -0.8093,
+    "siren_max": 0.0061,
+    "speech_max": 0.9216
+  },
+  "f5423a67-edb6-5171-a5d6-8ec821efc8a4:d590b3d1bdb52accd26093b04619b569e65a46cf849a79b6c61b4af0edaf9441:CRY": {
+    "cat_match": -0.0464,
+    "cry_max": 0.0023,
+    "dog_max": 0.9715,
+    "dog_mean": 0.9405,
+    "purity": 0.7399,
+    "siren_max": 0.0002,
+    "speech_max": 0.0012
+  },
+  "f6e8d79e-7b38-5bc0-ac02-cc7a6651ee48:905503c1eea90b7ef9eda73ab2b11650f1b8dde4e13f8512a0a18864bf9a62e0:CRY": {
+    "cat_match": 0.2051,
+    "cry_max": 0.3103,
+    "dog_max": 0.9444,
+    "dog_mean": 0.6996,
+    "purity": 0.3987,
+    "siren_max": 0.0035,
+    "speech_max": 0.0501
+  },
+  "f95d1a21-435e-50a1-ab9a-5aa643507dd0:539fdd1ffdf5c700ea848f17606e1b8edf31a98341710eec2c0df25f36f7306a:BARK": {
+    "cat_match": 0.0022,
+    "cry_max": 0.1378,
+    "dog_max": 0.2903,
+    "dog_mean": 0.0589,
+    "purity": -0.0214,
+    "siren_max": 0.0518,
+    "speech_max": 0.1549
+  },
+  "fcc99087-15ed-5200-a519-5af36f01f02c:df0c5b001fc19fa1b8c195fefa43a5bf1762675504a18b142d9f3d433b7041cc:YIP": {
+    "cat_match": 0.0047,
+    "cry_max": 0.1325,
+    "dog_max": 0.0201,
+    "dog_mean": 0.0177,
+    "purity": -0.1276,
+    "siren_max": 0.0156,
+    "speech_max": 0.0943
+  },
+  "ffe48065-e154-5bec-a14f-b7630a7db5d7:4d65093df59d8e473afac9d2a1828d59af74513995a8d7dfc2eb28277aab6b03:HOWL": {
+    "cat_match": 0.0006,
+    "cry_max": 0.2888,
+    "dog_max": 0.9391,
+    "dog_mean": 0.1312,
+    "purity": -0.3498,
+    "siren_max": 0.0016,
+    "speech_max": 0.7767
+  }
+}

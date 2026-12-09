@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -152,16 +153,7 @@ def health() -> dict:
     }
 
 
-@app.on_event("startup")
-def startup() -> None:
-    init_db()
-    exe = find_ffmpeg()
-    if exe:
-        log.info("FFmpeg available at %s", exe)
-    else:
-        log.warning(
-            "FFmpeg not found. WAV/FLAC still decode. WEBM/MP3/M4A/OGG will fail until FFmpeg is installed."
-        )
+def _run_ml_warmup() -> None:
     try:
         import numpy as np
         from .services.features import extract_features, initialize_feature_models
@@ -177,6 +169,22 @@ def startup() -> None:
         log.warning("Startup DSP/ML warmup skipped", exc_info=True)
     finally:
         reset_inference_runtime_metrics()
+
+
+@app.on_event("startup")
+def startup() -> None:
+    init_db()
+    exe = find_ffmpeg()
+    if exe:
+        log.info("FFmpeg available at %s", exe)
+    else:
+        log.warning(
+            "FFmpeg not found. WAV/FLAC still decode. WEBM/MP3/M4A/OGG will fail until FFmpeg is installed."
+        )
+    if ENV == "production":
+        threading.Thread(target=_run_ml_warmup, name="caninesense-ml-warmup", daemon=True).start()
+    else:
+        _run_ml_warmup()
     log.info("CanineSense AI %s ready (model %s, target_met=%s)", __version__, MODEL_VERSION, is_accuracy_target_met())
 
 

@@ -26,6 +26,7 @@ from ..services.reference_engine import (
     _summarize_ref_asset,
     assess_generative_model_status,
     generate_reference_driven_audio,
+    resolve_command_reference,
     search_reference_candidates,
 )
 from ..services.reference_library import (
@@ -43,7 +44,7 @@ from ..services.reference_library import (
     update_reference_asset_annotation,
 )
 from ..services.spectrogram import SpectrogramError, compute_spectrogram_from_file
-from ..services.synthesis import calculate_synthesis_parameters, compute_acoustic_similarity_to_reference, resolve_profile_alias, synthesize, validate_generated_wav
+from ..services.synthesis import compute_acoustic_similarity_to_reference, resolve_profile_alias, validate_generated_wav
 from ..services.viz import ensure_plots, write_plots
 from .recordings import _dog_or_none, _serialize_recording, run_analysis_pipeline
 
@@ -100,6 +101,43 @@ def list_reference_library(
         "generation_methods": list(GENERATION_METHODS),
         "generative_model_status": assess_generative_model_status(),
         "assets": filtered,
+    }
+
+
+@router.get("/command-cue")
+def resolve_command_cue(
+    text: str = Query(..., min_length=1, max_length=240),
+    user: models.User = Depends(get_current_user),
+) -> dict:
+    """Resolve plain-language cue requests to a verified original library recording."""
+    resolved = resolve_command_reference(text, user_id=user.id)
+    if resolved is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Use a recall, attention, calm, boundary, or play command.",
+        )
+    asset = resolved["asset"]
+    if asset is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No verified canine reference recording is available for this cue. No audio was generated.",
+        )
+
+    summary = _summarize_ref_asset(asset) or {}
+    summary["technical_validation_status"] = asset["technical_validation_status"]
+    summary["usage_rights_status"] = asset.get("usage_rights_status")
+    return {
+        "status": "resolved",
+        "command": text,
+        "intent": resolved["intent"],
+        "vocalization": str(asset.get("effective_category") or "").lower(),
+        "verified_original_recording": True,
+        "audio_url": summary["audio_url"],
+        "asset": summary,
+        "message": (
+            "Candidate canine vocal cue from a verified recording. This is an experimental behavior aid, "
+            "not a guarantee of dog comprehension or obedience."
+        ),
     }
 
 
@@ -570,8 +608,29 @@ def generate(
     db: Session = Depends(get_db),
 ) -> dict:
     limit_generate(request)
-    dog = _dog_or_none(db, user, payload.dog_id)
+    if (payload.generation_method or "reference_direct").strip().lower() != "reference_direct":
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail=(
+                "Synthetic and transformed audio are disabled. Only original validated canine reference "
+                "recordings may be retrieved."
+            ),
+        )
+    if any(
+        value is not None
+        for value in (
+            payload.intensity,
+            payload.pitch_hz,
+            payload.pitch_shift_semitones,
+            payload.time_stretch_rate,
+        )
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail="Audio transformations are disabled; only unmodified validated reference recordings are available.",
+        )
 
+    dog = _dog_or_none(db, user, payload.dog_id)
     if payload.idempotency_key:
         recent_rows = list(
             db.scalars(
@@ -600,7 +659,7 @@ def generate(
         payload.text,
         intent_override=payload.intent_override,
         vocalization_target=payload.vocalization_target,
-        intensity=payload.intensity,
+        intensity=None,
         duration_sec=payload.duration_sec,
         pitch_hz=payload.pitch_hz,
     )
@@ -616,33 +675,7 @@ def generate(
         raise HTTPException(status_code=400, detail="No vocalization target mapped for this intent")
     target, _, _ = resolve_profile_alias(raw_target, intent)
 
-    gen_method = (payload.generation_method or "reference_direct").strip().lower()
-
-    # Optional heuristic dog-profile pitch personalization (never claimed as empirical calibration)
-    eff_pitch_hz = payload.pitch_hz
-    dog_pitch_note: dict | None = None
-    if dog is not None and eff_pitch_hz is None and gen_method == "experimental_dsp":
-        scale = 1.0
-        if dog.weight_kg and dog.weight_kg > 0:
-            w_clamped = max(3.0, min(65.0, float(dog.weight_kg)))
-            scale *= (20.0 / w_clamped) ** 0.14
-        if dog.sex:
-            sex_l = dog.sex.strip().lower()
-            if sex_l.startswith("f"):
-                scale *= 1.08
-            elif sex_l.startswith("m"):
-                scale *= 0.91
-        base_calc = calculate_synthesis_parameters(vocalization=target, intent=intent)
-        eff_pitch_hz = float(max(60.0, min(2000.0, round(float(base_calc["f0_base_hz"]) * scale, 2))))
-        dog_pitch_note = {
-            "applied": True,
-            "calibration_type": "heuristic_morphology_estimate",
-            "dog_id": dog.id,
-            "weight_kg": dog.weight_kg,
-            "sex": dog.sex,
-            "pitch_scale": round(scale, 4),
-            "effective_pitch_hz": eff_pitch_hz,
-        }
+    gen_method = "reference_direct"
 
     try:
         y, params = generate_reference_driven_audio(
@@ -650,16 +683,14 @@ def generate(
             intent=intent,
             generation_method=gen_method,
             reference_asset_id=payload.reference_asset_id,
-            intensity=payload.intensity,
+            intensity=None,
             duration_sec=payload.duration_sec,
-            pitch_hz=eff_pitch_hz,
-            pitch_shift_semitones=payload.pitch_shift_semitones,
-            time_stretch_rate=payload.time_stretch_rate,
+            pitch_hz=None,
+            pitch_shift_semitones=None,
+            time_stretch_rate=None,
             variation_index=payload.variation_index,
             user_id=user.id,
         )
-        if dog_pitch_note is not None:
-            params["dog_profile_pitch_scaling"] = dog_pitch_note
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -700,9 +731,8 @@ def generate(
                 if y_ref_raw.ndim > 1:
                     y_ref_raw = np.mean(y_ref_raw, axis=1)
                 y_ref_cmp = y_ref_raw
-        if y_ref_cmp is None:
-            y_ref_cmp, _ = synthesize(vocalization=target, intent=intent, sr=int(params["sr"]))
-        similarity_metrics = compute_acoustic_similarity_to_reference(y, y_ref_cmp, sr=int(params["sr"]))
+        if y_ref_cmp is not None:
+            similarity_metrics = compute_acoustic_similarity_to_reference(y, y_ref_cmp, sr=int(params["sr"]))
     except Exception:
         similarity_metrics = None
 
@@ -847,6 +877,16 @@ def get_generated_audio(
     gen_id: str, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     row = _owned_gen(db, user, gen_id)
+    params = json.loads(row.params_json or "{}")
+    if (
+        params.get("synthetic")
+        or params.get("generation_method") != "reference_direct"
+        or params.get("is_reference_recording") is not True
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail="This legacy generated or transformed clip is disabled; only original validated references may be played.",
+        )
     try:
         path = storage.resolve_owned(user.id, row.audio_path)
     except PermissionError:

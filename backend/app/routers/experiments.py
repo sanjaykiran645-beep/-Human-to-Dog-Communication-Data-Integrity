@@ -6,14 +6,12 @@ trial logging, blind independent reviews, and scientific metrics computation.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, EmailStr, Field, model_validator
 from sqlalchemy import select
@@ -23,7 +21,6 @@ from .. import models
 from ..db import get_db
 from ..deps import get_current_user
 from ..services import audit
-from ..services.synthesis import synthesize
 from ..services.trial_service import (
     ACTION_CATEGORIES,
     EXPERIMENTAL_CONDITIONS,
@@ -281,80 +278,13 @@ def register_experimental_cue(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    if payload.peak_spl_dba > MAX_PLAYBACK_SPL_DBA:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Stimulus peak SPL {payload.peak_spl_dba} dBA exceeds 75.0 dBA veterinary animal welfare hard cap.",
-        )
-    if payload.action_category not in ACTION_CATEGORIES:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid action category. Must be one of: {list(ACTION_CATEGORIES)}",
-        )
-
-    # Synthesize clean reference audio to compute SHA256 and reproducible wave asset
-    synth_params = payload.synthesis_params or {
-        "f0": payload.f0_hz,
-        "formants": [620.0, 1450.0, 2600.0],
-        "subharmonic_mix": 0.2,
-        "aspiration_mix": 0.15,
-        "burst_count": 2,
-    }
-
-    try:
-        voc = "bark" if payload.target_intention in {"come", "attention"} else "growl" if payload.target_intention == "stop" else "yip"
-        y, _ = synthesize(
-            vocalization=voc,
-            intent=payload.target_intention,
-            duration_sec=payload.duration_sec,
-            pitch_hz=payload.f0_hz,
-        )
-    except Exception:
-        # Fallback to smooth synthetic audio
-        sr = 22050
-        t = np.linspace(0, payload.duration_sec, int(sr * payload.duration_sec), endpoint=False)
-        y = 0.4 * np.sin(2 * np.pi * payload.f0_hz * t)
-
-    audio_bytes = (y * 32767.0).astype(np.int16).tobytes()
-    cue_sha = hashlib.sha256(audio_bytes).hexdigest()
-
-    cue_id = str(uuid.uuid4())
-    audio_rel_path = f"cues/{cue_id}.wav"
-
-    cue = models.ExperimentalCue(
-        id=cue_id,
-        user_id=user.id,
-        cue_label=payload.cue_label.strip(),
-        target_intention=payload.target_intention.strip().lower(),
-        target_action_description=payload.target_action_description.strip(),
-        action_category=payload.action_category,
-        synthesis_method=payload.synthesis_method,
-        synthesis_params_json=json.dumps(synth_params),
-        audio_path=audio_rel_path,
-        sha256=cue_sha,
-        duration_sec=payload.duration_sec,
-        peak_spl_dba=payload.peak_spl_dba,
-        f0_hz=payload.f0_hz,
-        spectral_summary_json=json.dumps({"f0_nominal": payload.f0_hz, "duration": payload.duration_sec}),
-        synth_version="EngineB-v2.0-RosenbergFormant",
-        cue_version=1,
-        is_active=True,
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail=(
+            "Synthetic experimental stimuli are disabled. Use original validated canine reference recordings; "
+            "this endpoint does not generate or save audio."
+        ),
     )
-    db.add(cue)
-    db.commit()
-
-    return {
-        "id": cue.id,
-        "cue_label": cue.cue_label,
-        "target_intention": cue.target_intention,
-        "action_category": cue.action_category,
-        "sha256": cue.sha256,
-        "f0_hz": cue.f0_hz,
-        "peak_spl_dba": cue.peak_spl_dba,
-        "synthesis_method": cue.synthesis_method,
-        "cue_version": cue.cue_version,
-        "created_at": cue.created_at.isoformat(),
-    }
 
 
 @router.get("/cues")

@@ -1,18 +1,8 @@
-"""
-Hybrid Reference-Driven Canine Vocalization Engine (Engine B v2).
-
-Replaces primitive oscillator-first synthesis with a reference-driven hierarchy:
-- Method A (`reference_direct`): Real reference audio retrieval from validated dog recordings.
-- Method B (`reference_variation`): Controlled, naturalness-preserving transformations of real reference recordings.
-- Method C (`generative_model`): Data-conditioned generative audio model assessment & guardrails.
-- Method D (`experimental_dsp`): Repaired parametric DSP fallback (clearly labeled as synthetic).
-
-Never confuses original reference playback, transformed reference audio, model-generated audio,
-or experimental DSP output.
-"""
+"""Serve original validated canine recordings without generating or transforming audio."""
 
 from __future__ import annotations
 
+import re
 import threading
 from pathlib import Path
 from typing import Any
@@ -36,12 +26,7 @@ from .reference_library import (
 )
 from .synthesis import calculate_synthesis_parameters, synthesize
 
-GENERATION_METHODS: tuple[str, ...] = (
-    "reference_direct",
-    "reference_variation",
-    "generative_model",
-    "experimental_dsp",
-)
+GENERATION_METHODS: tuple[str, ...] = ("reference_direct",)
 
 # All 11 categories have dedicated profile templates in synthesis.py
 _DSP_UNSUPPORTED_CATEGORIES: frozenset[str] = frozenset()
@@ -101,7 +86,7 @@ def assess_generative_model_status() -> dict[str, Any]:
                 "a generative ML model on these assets."
             ),
         },
-        "active_working_solution": "Methods A (reference_direct) and B (reference_variation) using validated real dog recordings.",
+        "active_working_solution": "Original validated canine reference recordings only; generated and transformed audio are disabled.",
     }
 
 
@@ -357,6 +342,39 @@ def search_reference_candidates(
         reverse=True,
     )
     return scored[:limit]
+
+
+def map_command_to_cue(text: str) -> tuple[str, tuple[str, ...]] | None:
+    tokens = set(re.findall(r"[a-z0-9]+", text.lower()))
+    rules = (
+        ("recall", {"come", "here", "recall"}, ("BARK", "YIP")),
+        ("attention", {"look", "hey", "attention"}, ("BARK",)),
+        ("calm", {"settle", "calm", "gentle"}, ("WHINE",)),
+        ("boundary", {"stop", "no", "back"}, ("GROWL",)),
+        ("play", {"play", "fetch"}, ("YIP", "BARK")),
+    )
+    return next(
+        ((intent, categories) for intent, words, categories in rules if tokens.intersection(words)),
+        None,
+    )
+
+
+def resolve_command_reference(text: str, user_id: str | None = None) -> dict[str, Any] | None:
+    """Map a short spoken or typed command to an existing validated canine reference."""
+    cue = map_command_to_cue(text)
+    if cue is None:
+        return None
+
+    intent, categories = cue
+    for category in categories:
+        candidates = search_reference_candidates(category, limit=1, user_id=user_id)
+        if candidates:
+            return {
+                "intent": intent,
+                "requested_categories": list(categories),
+                "asset": candidates[0],
+            }
+    return {"intent": intent, "requested_categories": list(categories), "asset": None}
 
 
 def _default_category_duration(cat: str) -> float:
@@ -796,14 +814,13 @@ def generate_reference_driven_audio(
     user_id: str | None = None,
 ) -> tuple[np.ndarray, dict[str, Any]]:
     """
-    Execute the complete Reference-Based Generation Workflow (Section 5):
-    Vocalization category selection -> Reference library search -> Suitability evaluation ->
-    Reference selection -> Retrieval or Controlled Variation (or DSP fallback) ->
-    Acoustic comparison & quality control.
+    Retrieve an original validated canine reference recording. Other audio methods are disabled.
     """
     method = (generation_method or "reference_direct").strip().lower()
     if method not in GENERATION_METHODS:
-        raise ValueError(f"Unsupported generation_method '{generation_method}'. Must be one of {GENERATION_METHODS}.")
+        raise ValueError(
+            "Synthetic and transformed audio are disabled. Only original validated canine recordings are available."
+        )
 
     req_category = normalize_category(vocalization)
     legacy_profile = category_to_legacy_profile(req_category)

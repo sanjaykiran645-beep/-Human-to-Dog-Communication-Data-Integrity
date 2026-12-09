@@ -57,6 +57,10 @@ const IntelligenceLevel: React.FC<IntelligenceLevelProps> = ({
       <strong>{health?.model_artifact_status || "Unavailable"}</strong>
     </div>
     <div className="model-detail">
+      <span>Source guard</span>
+      <strong>{health?.source_guard?.status || "Unavailable"} · {health?.source_guard?.calibration_status || "unknown"}</strong>
+    </div>
+    <div className="model-detail">
       <span>Backend inference latency</span>
       <strong>
         {typeof health?.inference_latency_ms === "number"

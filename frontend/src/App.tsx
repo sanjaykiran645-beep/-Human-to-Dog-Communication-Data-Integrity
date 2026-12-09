@@ -158,8 +158,8 @@ const ROUTE_TITLES: Record<string, { title: string; desc: string }> = {
     desc: "Record or select dog audio for experimental acoustic analysis in your private workspace.",
   },
   "/app/communicate": {
-    title: "Engine B · Canine Vocalization Lab · CanineSense AI",
-    desc: "Explore experimental synthetic audio that does not establish canine comprehension.",
+    title: "Canine Reference Library · CanineSense AI",
+    desc: "Browse original validated canine reference recordings without generated or transformed playback.",
   },
   "/app/experiments": {
     title: "Engine B · Behavioural Validation Lab · CanineSense AI",

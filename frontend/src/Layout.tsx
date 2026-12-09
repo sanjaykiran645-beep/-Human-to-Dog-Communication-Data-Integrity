@@ -25,8 +25,8 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     subtitle: "Record, upload, and review experimental acoustic analysis",
   },
   "/app/communicate": {
-    title: "Experimental Sound Lab",
-    subtitle: "Synthetic audio is experimental and does not establish canine comprehension",
+    title: "Canine Reference Library",
+    subtitle: "Original validated canine recordings only; no generated or transformed playback",
   },
   "/app/experiments": {
     title: "Engine B · Behavioural Validation Lab",
@@ -60,28 +60,19 @@ export default function Layout() {
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
-  const onboardingKey = "cs_onboarding_done";
-  const [showWelcome, setShowWelcome] = useState<boolean>(() => {
-    const done = localStorage.getItem(onboardingKey) === "1" || localStorage.getItem("cs_onboarding_done") === "1";
-    const isDashboard = loc.pathname === "/app" || loc.pathname === "/app/";
-    return !done && isDashboard;
-  });
+  const [showWelcome, setShowWelcome] = useState(false);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape" && showWelcome) {
-        localStorage.setItem(onboardingKey, "1");
-        localStorage.setItem("cs_onboarding_done", "1");
         setShowWelcome(false);
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showWelcome, onboardingKey]);
+  }, [showWelcome]);
 
   function dismissWelcome() {
-    localStorage.setItem(onboardingKey, "1");
-    localStorage.setItem("cs_onboarding_done", "1");
     setShowWelcome(false);
   }
 

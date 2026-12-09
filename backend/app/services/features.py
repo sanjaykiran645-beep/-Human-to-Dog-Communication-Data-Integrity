@@ -232,6 +232,7 @@ def extract_features(y: np.ndarray, sr: int = TARGET_SR) -> dict[str, Any]:
         f0_jitter = 0.0
     else:
         f0_p10 = f0_p50 = f0_p90 = f0_iqr = f0_jitter = 0.0
+    f0_contour_span, f0_contour_turns = _pitch_contour_summary(f0_active)
 
     hnr = _hnr(y_pitch, sr, f0_mean if f0_mean else (dom_freq if 60 <= dom_freq <= 1500 else 150.0))
     onset_env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop)
@@ -323,6 +324,8 @@ def extract_features(y: np.ndarray, sr: int = TARGET_SR) -> dict[str, Any]:
         "f0_iqr": f0_iqr,
         "f0_jitter": f0_jitter,
         "pitch_slope": pitch_slope,
+        "f0_contour_span_hz": f0_contour_span,
+        "f0_contour_turns": f0_contour_turns,
         "dominant_freq": dom_freq,
         "tonality_index": tonality_idx,
         "subharmonic_ratio": subharm_ratio,
@@ -387,6 +390,28 @@ def _spectral_shape_cues(S_active: np.ndarray, freqs: np.ndarray) -> tuple[float
     mid_e = float(np.sum(power_profile[mid_mask]) + 1e-12)
     subharm_ratio = float(sub_e / (sub_e + mid_e + 1e-12))
     return dom_freq, tonality_idx, subharm_ratio
+
+
+def _pitch_contour_summary(f0_track: np.ndarray) -> tuple[float, int]:
+    """Summarize broad pitch movement and direction changes for tonal-sweep screening."""
+    track = np.asarray(f0_track, dtype=np.float64)
+    if track.size < 5:
+        return 0.0, 0
+
+    bins = np.array_split(track, min(32, track.size))
+    contour = np.asarray(
+        [float(np.nanmedian(chunk)) for chunk in bins if np.isfinite(chunk).any()],
+        dtype=np.float64,
+    )
+    if contour.size < 4:
+        return 0.0, 0
+
+    span = float(np.percentile(contour, 90) - np.percentile(contour, 10))
+    delta = np.diff(contour)
+    deadband = max(10.0, float(np.median(contour)) * 0.025)
+    directions = np.sign(delta[np.abs(delta) >= deadband])
+    turns = int(np.count_nonzero(directions[1:] != directions[:-1])) if directions.size > 1 else 0
+    return round(max(0.0, span), 2), turns
 
 
 def _am_roughness(rms: np.ndarray) -> float:
@@ -581,6 +606,8 @@ def _empty_features(duration: float) -> dict[str, Any]:
         "f0_iqr": 0.0,
         "f0_jitter": 0.0,
         "pitch_slope": 0.0,
+        "f0_contour_span_hz": 0.0,
+        "f0_contour_turns": 0,
         "dominant_freq": 0.0,
         "tonality_index": 0.0,
         "subharmonic_ratio": 0.0,

@@ -7,6 +7,7 @@ from collections import defaultdict
 import hashlib
 import json
 import logging
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -28,6 +29,7 @@ from ..services.explain import explain
 from ..services.features import extract_features
 from ..services.inference import predict_vocalization
 from ..services.scenario_intelligence import evaluate_acoustic_scenario
+from ..services.source_guard import SOURCE_GUARD_VERSION, assess_audio_source
 from ..services.spectrogram import SpectrogramError, compute_spectrogram_from_file
 from ..services.viz import ensure_plots, write_plots
 
@@ -111,11 +113,29 @@ def _serialize_recording(
         out["dog_profile"] = _dog_profile_summary(dog)
     if analysis:
         out["analysis"] = _serialize_analysis(analysis)
+        source_guard = out["analysis"].get("source_guard") or {}
+        out["source_type"] = source_guard.get("source_type", "unverified")
+        out["is_human_imitation"] = bool(source_guard.get("is_human_imitation", False))
+        out["human_imitation_detected"] = bool(source_guard.get("human_imitation_detected", False))
+        out["human_imitation_score"] = float(source_guard.get("human_imitation_score", 0.0))
     return out
 
 
 def _serialize_analysis(a: models.Analysis) -> dict:
     behavior = json.loads(a.behavior_json or "{}")
+    explanation = json.loads(a.explanation_json or "{}")
+    source_guard = explanation.get("source_guard") or {
+        "detector": SOURCE_GUARD_VERSION,
+        "calibration_status": "not_available_for_legacy_analysis",
+        "source_type": "unverified",
+        "is_human_imitation": False,
+        "human_imitation_detected": False,
+        "human_imitation_score": 0.0,
+        "flagged": False,
+        "flags": [],
+        "indicators": [],
+        "message": "Source screening was not available when this recording was analyzed.",
+    }
     out = {
         "id": a.id,
         "recording_id": a.recording_id,
@@ -132,7 +152,12 @@ def _serialize_analysis(a: models.Analysis) -> dict:
         "alternatives": json.loads(a.alternatives_json or "[]"),
         "features": json.loads(a.features_json or "{}"),
         "behavior": behavior,
-        "explanation": json.loads(a.explanation_json or "{}"),
+        "explanation": explanation,
+        "source_guard": source_guard,
+        "source_type": source_guard.get("source_type", "unverified"),
+        "is_human_imitation": bool(source_guard.get("is_human_imitation", False)),
+        "human_imitation_detected": bool(source_guard.get("human_imitation_detected", False)),
+        "human_imitation_score": float(source_guard.get("human_imitation_score", 0.0)),
         "limitations": json.loads(a.limitations_json or "[]"),
         "scientific_validation_status": (
             "promoted_supervised_candidate"
@@ -183,7 +208,40 @@ def run_analysis_pipeline(
     features["snr_db"] = snr_db
     features["hnr"] = hnr_db
     features["clipping_ratio"] = clipping_ratio
-    classification = predict_vocalization(features, quality)
+    source_guard = assess_audio_source(features)
+    if source_guard["flagged"]:
+        classification = {
+            "vocalization": "unknown",
+            "confidence": 0.0,
+            "model_probability": None,
+            "quality_factor": 0.0,
+            "confidence_basis": "source_guard_rule_score_not_probability",
+            "abstained": True,
+            "abstain_reason": source_guard["message"],
+            "probabilities": {},
+            "alternatives": [],
+            "model_version": MODEL_VERSION,
+            "scientific_validation_status": "source_guard_abstention",
+        }
+    else:
+        classification_quality = quality
+        canine_probabilities = source_guard.get("model_class_probabilities") or {}
+        if (
+            quality.get("status") == "reject"
+            and quality.get("reasons") == ["More than 92% of the recording is silence."]
+            and source_guard.get("predicted_source") == "canine"
+            and float(canine_probabilities.get("canine", 0.0)) >= 0.80
+            and int(features.get("event_count") or 0) > 0
+            and float(quality.get("rms") or 0.0) >= 0.005
+        ):
+            classification_quality = {**quality, "status": "poor"}
+            classification = predict_vocalization(features, classification_quality)
+            classification["quality_override_note"] = (
+                "A strong trained canine-source prediction and detected vocal event allowed classification "
+                "despite long leading or trailing silence; confidence was reduced."
+            )
+        else:
+            classification = predict_vocalization(features, classification_quality)
     dog_dict = None
     if dog is not None:
         personal_mean_f0, personal_std_f0 = _dog_personal_f0_baseline(db, dog)
@@ -206,11 +264,64 @@ def run_analysis_pipeline(
     behavior = estimate_behavior(features, classification, dog_dict)
     behavior["scenario"] = evaluate_acoustic_scenario(features, classification, dog_dict)
     explanation = explain(features, quality, classification, behavior)
+    explanation["source_guard"] = source_guard
+    if classification.get("quality_override_note"):
+        explanation["classification_quality_note"] = classification["quality_override_note"]
+    if source_guard["flagged"]:
+        explanation["summary"] = source_guard["message"]
+        explanation["plain_language"] = source_guard["message"]
+        explanation["why_this_class"] = "Source screening flagged this recording before vocalization classification."
+        explanation["limitations"].append(
+            "Source screening is an uncalibrated acoustic-rule baseline; it can flag or miss human and environmental sounds."
+        )
     return {
         "features": features,
         "classification": classification,
         "behavior": behavior,
         "explanation": explanation,
+        "source_guard": source_guard,
+    }
+
+
+@router.post("/recordings/source-check")
+def quick_source_check(
+    request: Request,
+    request_file: UploadFile = File(..., alias="file"),
+    source: str = Form(default="microphone"),
+    user: models.User = Depends(get_current_user),
+) -> dict:
+    """Run the same acoustic source gate on a temporary upload without saving a recording."""
+    limit_analyze(request)
+    filename = request_file.filename or "source-check.webm"
+    data = request_file.file.read(MAX_UPLOAD_BYTES + 1)
+    if not data:
+        raise HTTPException(status_code=400, detail="Empty file")
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File exceeds {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit",
+        )
+    if not _validate_audio_magic_bytes(data):
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported or unrecognized audio payload.",
+        )
+
+    with tempfile.TemporaryDirectory(prefix="caninesense-source-check-") as temp_dir:
+        root = Path(temp_dir)
+        try:
+            meta = write_and_decode(data, root / "original.audio", root / "processed.wav", filename)
+        except AudioError as exc:
+            raise HTTPException(status_code=400, detail=str(exc), headers={"X-Error-Code": exc.code}) from exc
+        features = extract_features(meta["y"], meta["sr"])
+        guard = assess_audio_source(features)
+
+    return {
+        "status": "checked",
+        "input_source": source if source in {"microphone", "upload"} else "upload",
+        "duration_sec": meta["duration"],
+        "quality": meta["quality"],
+        "source_guard": guard,
     }
 
 

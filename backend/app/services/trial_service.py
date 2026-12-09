@@ -18,7 +18,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models
-from .synthesis import _two_pole_resonator
 
 MAX_PLAYBACK_SPL_DBA = 75.0
 PROTOCOL_VERSION = "2.0.0-csai-ethology"
@@ -108,58 +107,6 @@ def generate_counterbalanced_schedule(
         cleaned.append(cond)
 
     return cleaned[:total_trials]
-
-
-def synthesize_control_audio(
-    condition: str,
-    sr: int = 22050,
-    duration_sec: float = 1.5,
-    reference_f0: float = 350.0,
-    formants: list[float] | None = None,
-) -> np.ndarray:
-    """
-    Synthesize mathematically controlled acoustic waveforms for C1, C2, and C3.
-    """
-    n_samples = max(16, int(sr * duration_sec))
-    t = np.linspace(0, duration_sec, n_samples, endpoint=False, dtype=np.float32)
-
-    if condition == "control_silent_baseline":
-        return np.zeros(n_samples, dtype=np.float32)
-
-    elif condition == "control_neutral_pure_tone":
-        # Pure sinusoidal 500 Hz tone with 50 ms cosine-squared onset/offset ramps
-        tone_freq = 500.0
-        sig = 0.5 * np.sin(2 * np.pi * tone_freq * t)
-        ramp_len = min(n_samples // 4, int(sr * 0.05))
-        if ramp_len > 0:
-            ramp_up = np.sin(0.5 * np.pi * np.linspace(0, 1, ramp_len)) ** 2
-            ramp_down = np.cos(0.5 * np.pi * np.linspace(0, 1, ramp_len)) ** 2
-            sig[:ramp_len] *= ramp_up
-            sig[-ramp_len:] *= ramp_down
-        return sig.astype(np.float32)
-
-    elif condition == "control_spectrally_matched_noise":
-        # Pink noise filtered through the same formant resonators as Engine B,
-        # lacking glottal harmonic periodicity (F0)
-        rng = np.random.default_rng(12345)
-        white = rng.normal(0.0, 0.4, size=n_samples).astype(np.float32)
-        # 1-pole filter to generate pink spectral roll-off
-        b0, a1 = 0.05, 0.95
-        pink = np.zeros_like(white)
-        accum = 0.0
-        for i in range(n_samples):
-            accum = b0 * white[i] + a1 * accum
-            pink[i] = accum
-
-        fmt_list = formants or [650.0, 1500.0, 2700.0]
-        out = pink
-        for fmt in fmt_list:
-            bw = max(40.0, fmt * 0.12)
-            out = _two_pole_resonator(out, fmt, bw, sr)
-        peak = float(np.max(np.abs(out))) or 1.0
-        return (out / peak * 0.5).astype(np.float32)
-
-    return np.zeros(n_samples, dtype=np.float32)
 
 
 def compute_inter_reviewer_agreement(

@@ -1,10 +1,4 @@
-"""Priority 8 Automated Communicator Audio Test Matrix.
-
-Verifies all 10 Engine B Communicator vocal patterns across direct DSP synthesis,
-API `/api/communicate/generate` + `/audio` download, burst structure, zero-click
-continuity, DC offset elimination, distinct acoustic signatures, and dog-profile
-pitch adaptation.
-"""
+"""Regression tests ensuring synthetic audio cannot be generated or played by the API."""
 
 from __future__ import annotations
 
@@ -84,7 +78,7 @@ def test_direct_dsp_matrix_clean_continuous_and_deterministic(pattern_id: str, v
 
 
 @pytest.mark.parametrize("pattern_id,vocalization,intent,extra", AUDIO_MATRIX)
-def test_api_communicate_generate_and_audio_stream_matrix(client, user_a, pattern_id: str, vocalization: str, intent: str | None, extra: dict):
+def test_api_rejects_synthetic_generation_for_all_patterns(client, user_a, pattern_id: str, vocalization: str, intent: str | None, extra: dict):
     headers = auth_header(user_a["token"])
     payload = {
         "text": f"test cue {pattern_id.replace('_', ' ')}",
@@ -94,23 +88,7 @@ def test_api_communicate_generate_and_audio_stream_matrix(client, user_a, patter
         **extra,
     }
     res = client.post("/api/communicate/generate", headers=headers, json=payload)
-    assert res.status_code == 200, f"{pattern_id}: {res.text}"
-    body = res.json()
-    gen = body["generated"]
-    audio_url = (gen.get("media_urls") or {}).get("audio") or gen.get("audio_url")
-    assert audio_url
-
-    wav_resp = client.get(audio_url, headers=headers)
-    assert wav_resp.status_code == 200
-    assert wav_resp.content[:4] == b"RIFF"
-
-    y, sr = sf.read(io.BytesIO(wav_resp.content), dtype="float32")
-    assert sr == 22050
-    assert y.ndim == 1
-    m = _measure_pcm(y, sr)
-    assert m["clipped_count"] == 0
-    assert m["abrupt_clicks"] <= 2
-    assert abs(m["dc_offset"]) < 0.005
+    assert res.status_code == 410, f"{pattern_id}: {res.text}"
 
 
 def test_correction_grumble_two_coherent_bursts_and_no_fragmentation():
@@ -170,34 +148,22 @@ def test_dog_profile_pitch_scaling_explicitly_logged_as_heuristic(client, user_a
         json={"name": "Titan", "breed": "Rottweiler", "sex": "male", "weight_kg": 48.0},
     ).json()
 
+    payload = {
+        "text": "stop leave it",
+        "intent_override": "stop",
+        "vocalization_target": "correction_grumble",
+        "generation_method": "experimental_dsp",
+    }
     r_small = client.post(
         "/api/communicate/generate",
         headers=headers,
-        json={
-            "text": "stop leave it",
-            "dog_id": small_dog["id"],
-            "intent_override": "stop",
-            "vocalization_target": "correction_grumble",
-            "generation_method": "experimental_dsp",
-        },
-    ).json()
+        json={**payload, "dog_id": small_dog["id"]},
+    )
     r_large = client.post(
         "/api/communicate/generate",
         headers=headers,
-        json={
-            "text": "stop leave it",
-            "dog_id": large_dog["id"],
-            "intent_override": "stop",
-            "vocalization_target": "correction_grumble",
-            "generation_method": "experimental_dsp",
-        },
-    ).json()
+        json={**payload, "dog_id": large_dog["id"]},
+    )
 
-    p_small = r_small["generated"]["params"]
-    p_large = r_large["generated"]["params"]
-    assert p_small["f0_base_hz"] > p_large["f0_base_hz"]
-    assert p_small["dog_profile_pitch_scaling"]["calibration_type"] == "heuristic_morphology_estimate"
-    # Direct calculate_synthesis_parameters check
-    p_alias = calculate_synthesis_parameters("correction_grumble")
-    assert p_alias["vocalization"] == "growl"
-    assert p_alias["n_events"] == 2
+    assert r_small.status_code == 410
+    assert r_large.status_code == 410

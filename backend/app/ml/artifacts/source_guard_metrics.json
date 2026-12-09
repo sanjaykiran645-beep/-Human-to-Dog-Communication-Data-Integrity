@@ -1,0 +1,148 @@
+{
+  "feature_version": "guard_v2_16k",
+  "dataset_status": "ESC-50_plus_bundled_canine_audio_and_optional_fixtures",
+  "provenance_note": "ESC-50 clips are real CC-BY-NC-4.0 audio. Bundled canine audio provenance/license is retained as unverified. Generated verification fixtures are explicitly separated and excluded from real-only evaluation.",
+  "group_split_seed": 42,
+  "counts": {
+    "train": 461,
+    "val": 104,
+    "test": 106
+  },
+  "dataset_source_counts": {
+    "train|bundled_canine_audio": 92,
+    "test|bundled_canine_audio": 17,
+    "train|ESC-50": 334,
+    "val|ESC-50": 70,
+    "test|ESC-50": 76,
+    "val|bundled_canine_audio": 17,
+    "val|generated_verification_fixture": 17,
+    "train|local_unverified": 4,
+    "train|generated_verification_fixture": 31,
+    "test|generated_verification_fixture": 12,
+    "test|local_unverified": 1
+  },
+  "val_accuracy": 0.9327,
+  "val_macro_f1": 0.9482,
+  "test_accuracy": 0.8868,
+  "test_macro_f1": 0.8739,
+  "labels": [
+    "canine",
+    "human_imitation",
+    "human_speech",
+    "siren_or_noise"
+  ],
+  "confusion_matrix": [
+    [
+      21,
+      0,
+      3,
+      1
+    ],
+    [
+      0,
+      3,
+      0,
+      0
+    ],
+    [
+      4,
+      1,
+      32,
+      0
+    ],
+    [
+      1,
+      0,
+      2,
+      38
+    ]
+  ],
+  "classification_report": {
+    "canine": {
+      "precision": 0.8076923076923077,
+      "recall": 0.84,
+      "f1-score": 0.8235294117647058,
+      "support": 25.0
+    },
+    "human_imitation": {
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1-score": 0.8571428571428571,
+      "support": 3.0
+    },
+    "human_speech": {
+      "precision": 0.8648648648648649,
+      "recall": 0.8648648648648649,
+      "f1-score": 0.8648648648648649,
+      "support": 37.0
+    },
+    "siren_or_noise": {
+      "precision": 0.9743589743589743,
+      "recall": 0.926829268292683,
+      "f1-score": 0.95,
+      "support": 41.0
+    },
+    "accuracy": 0.8867924528301887,
+    "macro avg": {
+      "precision": 0.8492290367290367,
+      "recall": 0.9079235332893869,
+      "f1-score": 0.8738842834431069,
+      "support": 106.0
+    },
+    "weighted avg": {
+      "precision": 0.8904813739719399,
+      "recall": 0.8867924528301887,
+      "f1-score": 0.8878270175994926,
+      "support": 106.0
+    }
+  },
+  "real_audio_test": {
+    "samples": 94,
+    "accuracy": 0.8723,
+    "macro_f1": 0.655,
+    "classification_report": {
+      "canine": {
+        "precision": 0.8076923076923077,
+        "recall": 0.84,
+        "f1-score": 0.8235294117647058,
+        "support": 25.0
+      },
+      "human_imitation": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 0.0
+      },
+      "human_speech": {
+        "precision": 0.8571428571428571,
+        "recall": 0.8571428571428571,
+        "f1-score": 0.8571428571428571,
+        "support": 35.0
+      },
+      "siren_or_noise": {
+        "precision": 0.96875,
+        "recall": 0.9117647058823529,
+        "f1-score": 0.9393939393939394,
+        "support": 34.0
+      },
+      "accuracy": 0.8723404255319149,
+      "macro avg": {
+        "precision": 0.6583962912087912,
+        "recall": 0.6522268907563025,
+        "f1-score": 0.6550165520753756,
+        "support": 94.0
+      },
+      "weighted avg": {
+        "precision": 0.8843596563011457,
+        "recall": 0.8723404255319149,
+        "f1-score": 0.8779535024841658,
+        "support": 94.0
+      }
+    }
+  },
+  "group_leakage": {
+    "train_val": 0,
+    "train_test": 0,
+    "val_test": 0
+  }
+}

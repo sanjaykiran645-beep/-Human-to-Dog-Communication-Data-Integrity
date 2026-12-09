@@ -41,7 +41,18 @@ export function encodeWav(chunks: Float32Array[], sampleRate: number): Blob {
   return new Blob([buffer], { type: "audio/wav" });
 }
 
-export async function recordPcmWav(maxSeconds = 60): Promise<{ stop: () => void; done: Promise<File> }> {
+export type PcmRecorderOptions = {
+  maxSeconds?: number;
+  onChunk?: (wavBlob: Blob) => void;
+  chunkEveryMs?: number;
+};
+
+export async function recordPcmWav(
+  options: PcmRecorderOptions | number = {},
+): Promise<{ stop: () => void; done: Promise<File> }> {
+  const resolved = typeof options === "number" ? { maxSeconds: options } : options;
+  const maxSeconds = resolved.maxSeconds ?? 60;
+  const chunkEveryMs = resolved.chunkEveryMs ?? 8000;
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const ctx = new AudioContext();
   const src = ctx.createMediaStreamSource(stream);
@@ -49,8 +60,14 @@ export async function recordPcmWav(maxSeconds = 60): Promise<{ stop: () => void;
   const silentGain = ctx.createGain();
   silentGain.gain.value = 0;
   const chunks: Float32Array[] = [];
+  let lastChunkAt = Date.now();
   proc.onaudioprocess = (e) => {
     chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    const now = Date.now();
+    if (resolved.onChunk && now - lastChunkAt >= chunkEveryMs) {
+      lastChunkAt = now;
+      resolved.onChunk(encodeWav(chunks, ctx.sampleRate));
+    }
   };
   src.connect(proc);
   proc.connect(silentGain);

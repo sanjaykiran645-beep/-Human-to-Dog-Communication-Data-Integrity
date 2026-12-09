@@ -19,6 +19,13 @@ export type BackendHealth = {
   active_model?: string | null;
   inference_latency_ms?: number | null;
   inference_count?: number;
+  source_guard?: {
+    status: "Loaded" | "Fallback" | string;
+    detector: string;
+    calibration_status: string;
+    feature_version?: string;
+    evaluation?: Record<string, unknown> | null;
+  } | null;
 };
 
 export type OfflineBenchmark = {

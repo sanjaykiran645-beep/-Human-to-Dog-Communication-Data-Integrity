@@ -237,6 +237,8 @@ def _ffmpeg_decode(src: Path, dest_wav: Path) -> tuple[np.ndarray, int]:
         "-loglevel",
         "error",
         "-y",
+        "-fflags",
+        "+discardcorrupt",
         "-i",
         str(src),
         "-ac",

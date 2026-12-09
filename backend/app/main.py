@@ -22,6 +22,7 @@ from .services.inference import (
     reset_inference_runtime_metrics,
 )
 from .services.storage import StorageQuotaExceededError, StorageUnavailableError
+from .services.source_guard import get_source_guard_runtime_status
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("caninesense")
@@ -123,6 +124,7 @@ def health() -> dict:
         "active_model": inference_runtime["active_model"],
         "inference_latency_ms": inference_runtime["inference_latency_ms"],
         "inference_count": inference_runtime["inference_count"],
+        "source_guard": get_source_guard_runtime_status(),
         "decoder": dec,
         "persistence": {
             "provider": STORAGE_PROVIDER,

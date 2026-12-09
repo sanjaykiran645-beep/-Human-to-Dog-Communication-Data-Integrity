@@ -1,6 +1,43 @@
 from pathlib import Path
 
+import pytest
+
 from tests.conftest import auth_header, write_bursts
+from app.services.reference_engine import map_command_to_cue
+
+
+@pytest.mark.parametrize(
+    ("command", "intent", "category"),
+    [
+        ("Come here", "recall", "BARK"),
+        ("hey, look", "attention", "BARK"),
+        ("please settle", "calm", "WHINE"),
+        ("stop now", "boundary", "GROWL"),
+        ("let's play fetch", "play", "YIP"),
+    ],
+)
+def test_command_cue_phrase_mapping(command, intent, category):
+    mapped_intent, categories = map_command_to_cue(command)
+    assert mapped_intent == intent
+    assert categories[0] == category
+
+
+def test_command_cue_resolves_to_verified_canine_wav(client, user_a):
+    response = client.get(
+        "/api/communicate/command-cue",
+        headers=auth_header(user_a["workspace_key"]),
+        params={"text": "come here"},
+    )
+
+    assert response.status_code == 200, response.text
+    cue = response.json()
+    assert cue["verified_original_recording"] is True
+    assert cue["intent"] == "recall"
+    assert cue["asset"]["technical_validation_status"] == "valid_canine_reference"
+    assert cue["audio_url"].startswith("/api/communicate/references/")
+    audio = client.get(cue["audio_url"], headers=auth_header(user_a["workspace_key"]))
+    assert audio.status_code == 200
+    assert audio.content[:4] == b"RIFF"
 
 
 def test_generate_requires_auth(client):
@@ -90,58 +127,17 @@ def test_generate_reference_direct_and_media(client, user_a):
     assert sd["signal_metrics"]["is_silent"] is False
 
 
-def test_generate_reference_variation_and_experimental_dsp(client, user_a):
-    # Method B: Controlled reference variation
-    r_var = client.post(
+@pytest.mark.parametrize(
+    "generation_method",
+    ["reference_variation", "generative_model", "experimental_dsp"],
+)
+def test_generated_and_transformed_audio_methods_are_disabled(client, user_a, generation_method):
+    response = client.post(
         "/api/communicate/generate",
         headers=auth_header(user_a["token"]),
-        json={
-            "text": "easy settle down",
-            "vocalization_target": "whimper",
-            "generation_method": "reference_variation",
-            "pitch_shift_semitones": 0.5,
-            "time_stretch_rate": 0.95,
-        },
+        json={"text": "come here", "generation_method": generation_method},
     )
-    assert r_var.status_code == 200, r_var.text
-    g_var = r_var.json()["generated"]
-    assert g_var["generation_method"] == "reference_variation"
-    assert g_var["is_modified_recording"] is True
-    assert g_var["is_reference_recording"] is False
-    assert g_var["synthetic"] is False
-    assert g_var["output_classification"] == "Transformed Reference Audio (Modified Recording)"
-    assert g_var["acoustic_comparison"]["spectral_envelope_similarity"] >= 0.90
-
-    # Method C: Generative model assessment & transparent fallback
-    r_mod = client.post(
-        "/api/communicate/generate",
-        headers=auth_header(user_a["token"]),
-        json={
-            "text": "howl",
-            "vocalization_target": "howl",
-            "generation_method": "generative_model",
-        },
-    )
-    assert r_mod.status_code == 200, r_mod.text
-    g_mod = r_mod.json()["generated"]
-    assert g_mod["generation_method"] == "reference_variation"
-    assert any("METHOD C UNAVAILABLE" in w for w in g_mod["generation_warnings"])
-
-    # Method D: Experimental DSP fallback
-    r_dsp = client.post(
-        "/api/communicate/generate",
-        headers=auth_header(user_a["token"]),
-        json={
-            "text": "come here",
-            "vocalization_target": "bark",
-            "generation_method": "experimental_dsp",
-        },
-    )
-    assert r_dsp.status_code == 200, r_dsp.text
-    g_dsp = r_dsp.json()["generated"]
-    assert g_dsp["generation_method"] == "experimental_dsp"
-    assert g_dsp["synthetic"] is True
-    assert g_dsp["output_classification"] == "Experimental DSP Output (Synthetic)"
+    assert response.status_code == 410
 
 
 def test_reference_library_endpoints_and_label_review(client, user_a, tmp_path: Path):
@@ -216,40 +212,20 @@ def test_ambiguous_needs_clarification(client, user_a):
     assert "come" in r.json()["intent"]["candidates"]
 
 
-def test_generate_custom_synth_params_and_idempotency(client, user_a):
+def test_generate_rejects_audio_transform_parameters(client, user_a):
     idem_key = "test-idem-key-001"
     payload = {
         "text": "let's play",
         "vocalization_target": "yip",
-        "generation_method": "reference_variation",
+        "generation_method": "reference_direct",
         "intensity": 0.75,
         "duration_sec": 0.4,
         "pitch_hz": 880,
         "idempotency_key": idem_key,
     }
     r1 = client.post("/api/communicate/generate", headers=auth_header(user_a["token"]), json=payload)
-    assert r1.status_code == 200, r1.text
-    b1 = r1.json()
-    assert b1["status"] == "ok"
-    assert b1["generated"]["vocalization_target"] == "yip"
-    assert abs(b1["generated"]["params"]["duration"] - 0.4) < 0.08
-
-    # Retrying with the same idempotency_key must return the exact same record without duplicating
-    r2 = client.post("/api/communicate/generate", headers=auth_header(user_a["token"]), json=payload)
-    assert r2.status_code == 200
-    b2 = r2.json()
-    assert b2.get("idempotent_retry") is True
-    assert b2["generated"]["id"] == b1["generated"]["id"]
-
-    # Record listening feedback
-    gen_id = b1["generated"]["id"]
-    r_fb = client.post(
-        f"/api/communicate/{gen_id}/feedback",
-        headers=auth_header(user_a["token"]),
-        json={"rating": 5, "sounds_natural": True, "notes": "Clean real dog yip"},
-    )
-    assert r_fb.status_code == 200
-    assert r_fb.json()["user_feedback"]["rating"] == 5
+    assert r1.status_code == 410
+    assert "transformations are disabled" in r1.json()["detail"].lower()
 
 
 def test_communicate_response_recording_persistence_and_retry(client, user_a, user_b, tmp_path: Path):

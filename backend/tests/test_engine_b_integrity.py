@@ -41,33 +41,15 @@ def test_output_gate_rejects_nan_silence_and_scales_peak():
     assert float(np.max(np.abs(hot))) <= 0.98 + 1e-6
 
 
-def test_method_c_is_never_labelled_as_model_generated():
-    y, p = generate_reference_driven_audio("BARK", generation_method="generative_model")
-    assert p["generation_method"] == "reference_variation"
-    assert p["requested_generation_method"] == "generative_model"
-    assert p["method_substituted"] is True
-    assert any("METHOD C UNAVAILABLE" in w for w in p["generation_warnings"])
-    assert np.all(np.isfinite(y))
-
-
-def test_method_c_strict_is_blocked():
-    with pytest.raises(ValueError):
-        generate_reference_driven_audio("BARK", generation_method="generative_model", strict_model_only=True)
+@pytest.mark.parametrize("method", ["reference_variation", "generative_model", "experimental_dsp"])
+def test_generated_and_transformed_methods_are_blocked(method):
+    with pytest.raises(ValueError, match="Synthetic and transformed audio are disabled"):
+        generate_reference_driven_audio("BARK", generation_method=method)
 
 
 @pytest.mark.parametrize("cat", ["BARK", "GROWL", "HOWL", "WHINE", "YIP", "YELP", "WHIMPER", "CRY", "GRUNT", "GROAN", "PANT"])
-def test_dsp_supports_all_11_categories_with_dedicated_profiles_and_variations(cat):
-    y0, p0 = generate_reference_driven_audio(cat, generation_method="experimental_dsp", variation_index=0)
-    y1, p1 = generate_reference_driven_audio(cat, generation_method="experimental_dsp", variation_index=1)
-    assert p0["vocalization"] == cat.lower()
-    assert p0["synthetic"] is True
-    assert np.all(np.isfinite(y0)) and np.all(np.isfinite(y1))
-    assert y0.shape != y1.shape or not np.allclose(y0, y1)
-
-
-@pytest.mark.parametrize("cat", ["BARK", "GROWL", "HOWL", "WHINE", "YIP", "YELP", "WHIMPER", "CRY", "GRUNT", "GROAN", "PANT"])
-@pytest.mark.parametrize("method", ["reference_direct", "reference_variation"])
-def test_reference_outputs_pass_technical_gate(cat, method):
+def test_original_reference_outputs_pass_technical_gate(cat):
+    method = "reference_direct"
     y, p = generate_reference_driven_audio(cat, generation_method=method)
     assert np.all(np.isfinite(y)) and float(np.max(np.abs(y))) <= 0.98 + 1e-6
     assert p["synthetic"] is False

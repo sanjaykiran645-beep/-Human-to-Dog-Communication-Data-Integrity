@@ -5,17 +5,31 @@ export default function ResultView({ analysis, quality }: { analysis: any; quali
     .sort((a, b) => b.p - a.p);
   const behavior = analysis.behavior || {};
   const expl = analysis.explanation || {};
+  const sourceGuard = analysis.source_guard || expl.source_guard || {};
   const feats = analysis.features || {};
   const q = quality || expl.quality || {};
   const alternatives = analysis.alternatives || [];
   const sizeNote = behavior.size_consistency;
   const abstainReason = expl.abstain_reason || analysis.abstain_reason;
+  const humanImitationDetected =
+    sourceGuard.human_imitation_detected ||
+    sourceGuard.is_human_imitation ||
+    sourceGuard.source_type === "human_imitation";
 
   const hasBands =
     feats.low_energy_ratio != null ||
     feats.mid_energy_ratio != null ||
     feats.high_energy_ratio != null ||
     feats.very_high_energy_ratio != null;
+  const sourceLabel = humanImitationDetected
+    ? "Human vocalization / possible imitation detected"
+    : sourceGuard.source_type === "non_canine"
+      ? "Non-canine / siren-like sound suspected"
+      : sourceGuard.source_type === "canine"
+        ? "Canine source likely · not authenticated"
+      : sourceGuard.source_type === "unverified"
+        ? "No source warning · source unverified"
+        : "Source screening unavailable";
 
   return (
     <div className="card" style={{ marginTop: 16 }}>
@@ -24,6 +38,7 @@ export default function ResultView({ analysis, quality }: { analysis: any; quali
           <div className="kicker">Engine A · Acoustic profile</div>
           <div className="class-name">{analysis.vocalization}</div>
           <div className="row" style={{ marginTop: 8 }}>
+            <span className={`badge ${sourceGuard.flagged ? "bad" : "warn"}`}>{sourceLabel}</span>
             <span className={`badge ${analysis.abstained ? "warn" : "ok"}`}>
               {analysis.abstained
                 ? "Abstained / unknown"
@@ -39,12 +54,57 @@ export default function ResultView({ analysis, quality }: { analysis: any; quali
         </div>
       </div>
 
+      {sourceGuard.message && (
+        <div
+          role={sourceGuard.flagged ? "alert" : "status"}
+          className={sourceGuard.flagged ? "error" : "callout"}
+          style={{ marginTop: 14 }}
+        >
+          <strong>
+            {humanImitationDetected
+              ? "Human vocalization / possible imitation detected."
+              : "Audio source screening:"}
+          </strong>{" "}
+          {sourceGuard.message}
+          {humanImitationDetected && (
+            <p style={{ marginBottom: 0 }}>
+              No canine vocalization label was produced because this recording was flagged for human-vocal cues.
+            </p>
+          )}
+          {sourceGuard.flagged && sourceGuard.indicators?.length > 0 && (
+            <ul style={{ marginBottom: 0 }}>
+              {sourceGuard.indicators.map((indicator: string) => <li key={indicator}>{indicator}</li>)}
+            </ul>
+          )}
+          {sourceGuard.calibration_status === "uncalibrated_rule_baseline" && (
+            <p className="tiny" style={{ marginBottom: 0 }}>
+              Rule-based screening score is not a calibrated probability or source authentication.
+            </p>
+          )}
+          {sourceGuard.trained_model?.status === "Loaded" && (
+            <p className="tiny" style={{ marginBottom: 0 }}>
+              Trained source guard loaded · held-out accuracy{" "}
+              {sourceGuard.trained_model.evaluation?.test_accuracy != null
+                ? `${Math.round(sourceGuard.trained_model.evaluation.test_accuracy * 100)}%`
+                : "n/a"} ·
+              {" "}group leakage: none ·
+              {" "}fixtures and real audio provenance are disclosed in the model report.
+            </p>
+          )}
+        </div>
+      )}
+
       {analysis.abstained && abstainReason && (
         <div
           className="error"
           style={{ marginTop: 14, background: "#f8e4c6", color: "#6b2b12", border: "1px solid #e4c99e" }}
         >
           <strong>Why classification abstained:</strong> {abstainReason}
+        </div>
+      )}
+      {expl.classification_quality_note && (
+        <div className="callout" role="status" style={{ marginTop: 14 }}>
+          {expl.classification_quality_note}
         </div>
       )}
 

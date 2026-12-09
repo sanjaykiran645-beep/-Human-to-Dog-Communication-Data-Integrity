@@ -62,6 +62,9 @@ export default function Analyze() {
   const [err, setErr] = useState<string | null>(null);
   const [recResult, setRecResult] = useState<any | null>(null);
   const [localAudioUrl, setLocalAudioUrl] = useState<string | null>(null);
+  const [liveSourceGuard, setLiveSourceGuard] = useState<any | null>(null);
+  const [sourceCheckMessage, setSourceCheckMessage] = useState<string | null>(null);
+  const [sourceCheckBusy, setSourceCheckBusy] = useState(false);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
@@ -69,6 +72,9 @@ export default function Analyze() {
   const timerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const analysisControllerRef = useRef<AbortController | null>(null);
+  const sourceCheckControllerRef = useRef<AbortController | null>(null);
+  const lastSourceCheckAtRef = useRef(0);
+  const sourceCheckFailedRef = useRef(false);
   const pcmRecorderRef = useRef<{ stop: () => void; done: Promise<File> } | null>(null);
   const sensorTelemetryRef = useRef<SensorTelemetry | null>(null);
 
@@ -89,6 +95,7 @@ export default function Analyze() {
     return () => {
       controller.abort();
       analysisControllerRef.current?.abort();
+      sourceCheckControllerRef.current?.abort();
       if (timerRef.current) window.clearInterval(timerRef.current);
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
@@ -96,6 +103,7 @@ export default function Analyze() {
 
   async function runAnalysis(file: File | Blob, mode: "mic" | "upload") {
     setErr(null);
+    setSourceCheckMessage(null);
     if (mode === "mic") setProcessingMic(true);
     else setUploadingFile(true);
 
@@ -140,6 +148,52 @@ export default function Analyze() {
     }
   }
 
+  async function checkLiveAudioSource(chunks: BlobPart[], mimeType: string) {
+    await checkLiveAudioBlob(new Blob(chunks, { type: mimeType }), mimeType);
+  }
+
+  async function checkLiveAudioBlob(blob: Blob, mimeType: string) {
+    const now = Date.now();
+    if (
+      sourceCheckFailedRef.current ||
+      sourceCheckControllerRef.current ||
+      now - lastSourceCheckAtRef.current < 8000
+    ) return;
+    if (blob.size < 4096) return;
+
+    lastSourceCheckAtRef.current = now;
+    const controller = new AbortController();
+    sourceCheckControllerRef.current = controller;
+    setSourceCheckBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", blob, `live-source-check.${extensionForMime(mimeType)}`);
+      fd.append("source", "microphone");
+      const result = await api<{ source_guard: any }>(
+        "/api/recordings/source-check",
+        { method: "POST", body: fd, signal: controller.signal },
+        30000,
+      );
+      if (!controller.signal.aborted) {
+        setLiveSourceGuard(result.source_guard);
+        setSourceCheckMessage(null);
+      }
+    } catch (error: unknown) {
+      if (!controller.signal.aborted) {
+        sourceCheckFailedRef.current = true;
+        const reason = error instanceof Error ? ` (${error.message})` : "";
+        setSourceCheckMessage(
+          `Live source screening could not decode a recording chunk${reason}. The complete microphone recording will still receive the same source check before classification.`,
+        );
+      }
+    } finally {
+      if (sourceCheckControllerRef.current === controller) {
+        sourceCheckControllerRef.current = null;
+        setSourceCheckBusy(false);
+      }
+    }
+  }
+
   async function toggleMic() {
     if (uploadingFile || processingMic) return;
 
@@ -177,18 +231,30 @@ export default function Analyze() {
       return;
     }
 
-    // Use raw PCM WAV recorder when MediaRecorder is absent or on Android Bluetooth SCO where Opus headers can fail
-    if (typeof MediaRecorder === "undefined") {
-      try {
-        setErr(null);
-        const rec = await recordPcmWav(120);
-        pcmRecorderRef.current = rec;
-        setSecs(0);
-        setRecording(true);
-        timerRef.current = window.setInterval(() => setSecs((s) => s + 1), 1000);
-        return;
-      } catch {
-        setErr("Microphone access was blocked. Allow Microphone permission or use Upload Dog Audio File.");
+    // Prefer raw PCM WAV so live source checks and final analysis never depend on fragmented WebM/Opus containers.
+    try {
+      setErr(null);
+      chunksRef.current = [];
+      setLiveSourceGuard(null);
+      setSourceCheckMessage(null);
+      sourceCheckFailedRef.current = false;
+      lastSourceCheckAtRef.current = Date.now();
+      const rec = await recordPcmWav({
+        maxSeconds: 120,
+        chunkEveryMs: 8000,
+        onChunk: (wavBlob) => {
+          void checkLiveAudioBlob(wavBlob, "audio/wav");
+        },
+      });
+      pcmRecorderRef.current = rec;
+      setSecs(0);
+      setRecording(true);
+      timerRef.current = window.setInterval(() => setSecs((s) => s + 1), 1000);
+      return;
+    } catch {
+      // MediaRecorder remains as a fallback for browsers with microphone support but no Web Audio recording path.
+      if (typeof MediaRecorder === "undefined") {
+        setErr("Microphone access was blocked or this browser cannot record audio. Use Upload Dog Audio File.");
         return;
       }
     }
@@ -203,17 +269,25 @@ export default function Analyze() {
       }
       streamRef.current = stream;
       chunksRef.current = [];
+      setLiveSourceGuard(null);
+      setSourceCheckMessage(null);
+      sourceCheckFailedRef.current = false;
+      lastSourceCheckAtRef.current = Date.now();
       const preferredMime = negotiateRecorderMimeType();
       const mr = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
       mediaRecorderRef.current = mr;
+      const recordingMime = mr.mimeType || preferredMime || "audio/webm";
 
       mr.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data);
+        if (ev.data && ev.data.size > 0) {
+          chunksRef.current.push(ev.data);
+          void checkLiveAudioSource([...chunksRef.current], recordingMime);
+        }
       };
 
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const mime = mr.mimeType || preferredMime || "audio/webm";
+        const mime = recordingMime;
         const blob = new Blob(chunksRef.current, { type: mime });
         if (blob.size === 0) {
           setErr("Recorded audio was empty. Please record for at least 1 second and try again.");
@@ -246,7 +320,7 @@ export default function Analyze() {
           <div>
             <h2 style={{ margin: "0 0 4px 0", fontSize: 24 }}>Acoustic Vocalization Analyzer</h2>
             <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-              Record live or upload a dog vocalization clip for Engine A acoustic classification, waveform, and spectrogram analysis.
+              Upload a recording or analyze a microphone clip. Human-imitation and non-canine screening runs before vocalization classification.
             </p>
           </div>
 
@@ -274,6 +348,18 @@ export default function Analyze() {
             sensorTelemetryRef.current = t;
           }}
         />
+        {(recording || sourceCheckBusy || liveSourceGuard?.flagged || sourceCheckMessage) && (
+          <div className={`alert ${liveSourceGuard?.flagged ? "alert-error" : ""}`} role={liveSourceGuard?.flagged ? "alert" : "status"}>
+            {liveSourceGuard?.human_imitation_detected && (
+              <strong>Human vocalization / possible imitation detected. </strong>
+            )}
+            {liveSourceGuard?.flagged
+              ? liveSourceGuard.message
+              : sourceCheckMessage || (sourceCheckBusy
+                ? "Screening the microphone audio for human-vocal and non-canine cues…"
+                : "Microphone source screening is active; the complete clip is checked again before classification.")}
+          </div>
+        )}
         {(processingMic || uploadingFile) && (
           <div className="alert" style={{ background: "rgba(124, 45, 18, 0.08)", border: "1px solid rgba(124, 45, 18, 0.25)", fontSize: 13 }}>
             Uploading and analyzing audio with the bioacoustic engine (first request after idle may take up to 60s while the server wakes up)…

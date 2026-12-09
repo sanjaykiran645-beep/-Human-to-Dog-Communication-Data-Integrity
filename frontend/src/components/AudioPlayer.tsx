@@ -14,6 +14,7 @@ export interface AudioPlayerProps {
   title?: string;
   downloadFilename?: string;
   disabled?: boolean;
+  autoPlay?: boolean;
   onStatusChange?: (status: string) => void;
 }
 
@@ -23,6 +24,7 @@ export default function AudioPlayer({
   title = "Audio playback",
   downloadFilename = "caninesense-audio.wav",
   disabled = false,
+  autoPlay = false,
   onStatusChange,
 }: AudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -168,9 +170,26 @@ export default function AudioPlayer({
     };
   }, [mediaPath, blobUrl, reloadTick, updateStatus]);
 
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!autoPlay || !resolvedUrl || !el || disabled) return;
+    pauseAllOtherAudio(playerId);
+    void applyAudioOutputSink(el)
+      .then(() => el.play())
+      .then(() => {
+        updateStatus("playing");
+        notifyPlaybackState();
+      })
+      .catch(() => {
+        setError("Automatic playback was blocked. Press Play to start this recording.");
+        updateStatus("ready");
+      });
+  }, [autoPlay, disabled, playerId, resolvedUrl, updateStatus]);
+
   function handlePlay() {
     const el = audioRef.current;
     if (!el || !resolvedUrl || disabled) return;
+    setError("");
     unlockAudioPlayback(el);
     pauseAllOtherAudio(playerId);
     void applyAudioOutputSink(el).finally(() => {

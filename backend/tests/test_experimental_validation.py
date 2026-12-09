@@ -74,10 +74,10 @@ def test_participant_registration_and_consent_enforcement(client: TestClient, us
     assert any(i["id"] == p_data["id"] for i in items)
 
 
-def test_experimental_cue_registration_and_75dba_cap(client: TestClient, user_a: dict):
+def test_experimental_cue_audio_creation_is_disabled(client: TestClient, user_a: dict):
     hdr = auth_header(user_a["token"])
 
-    # 1. Cue exceeding 75.0 dBA SPL must be rejected by veterinary safety hard cap
+    # Input validation still rejects values beyond the existing safety cap.
     res_over_vol = client.post(
         "/api/experiments/cues",
         headers=hdr,
@@ -93,7 +93,7 @@ def test_experimental_cue_registration_and_75dba_cap(client: TestClient, user_a:
     assert res_over_vol.status_code == 422
     assert "75" in res_over_vol.text
 
-    # 2. Cue within safe volume cap (65 dBA) succeeds and computes audio SHA256
+    # A valid request cannot generate or register audio.
     res_valid = client.post(
         "/api/experiments/cues",
         headers=hdr,
@@ -112,23 +112,14 @@ def test_experimental_cue_registration_and_75dba_cap(client: TestClient, user_a:
             },
         },
     )
-    assert res_valid.status_code == 201
-    c_data = res_valid.json()
-    assert c_data["target_intention"] == "come"
-    assert c_data["action_category"] == "learned_action"
-    assert len(c_data["sha256"]) == 64
-    assert c_data["cue_version"] == 1
+    assert res_valid.status_code == 410
+    assert "disabled" in res_valid.json()["detail"].lower()
 
 
 def test_randomized_counterbalanced_schedule(client: TestClient, user_a: dict):
     hdr = auth_header(user_a["token"])
 
-    # Register participant and cue
-    p_res = client.post(
-        "/api/experiments/participants",
-        headers=hdr,
-        json={"pseudonym": "DOG-SCHED-01", "owner_consent_confirmed": True, "welfare_review_confirmed": True},
-    )
+    # Cue creation is disabled, so the app cannot initiate an audio stimulus trial.
     c_res = client.post(
         "/api/experiments/cues",
         headers=hdr,
@@ -141,28 +132,7 @@ def test_randomized_counterbalanced_schedule(client: TestClient, user_a: dict):
             "f0_hz": 520.0,
         },
     )
-    p_id = p_res.json()["id"]
-    c_id = c_res.json()["id"]
-
-    # Generate schedule with fixed seed 424242
-    s1 = client.post(
-        "/api/experiments/schedules",
-        headers=hdr,
-        json={"participant_id": p_id, "cue_id": c_id, "session_number": 1, "randomization_seed": 424242, "total_trials": 10},
-    ).json()
-
-    # Identical seed reproduces identical schedule sequence
-    s2 = client.post(
-        "/api/experiments/schedules",
-        headers=hdr,
-        json={"participant_id": p_id, "cue_id": c_id, "session_number": 1, "randomization_seed": 424242, "total_trials": 10},
-    ).json()
-    assert s1["planned_conditions"] == s2["planned_conditions"]
-
-    # Schedule contains target cue and control conditions
-    conditions = set(s1["planned_conditions"])
-    assert "target_engine_b_cue" in conditions
-    assert any(c.startswith("control_") for c in conditions)
+    assert c_res.status_code == 410
 
 
 def test_trial_logging_volume_cap_and_welfare_abort(client: TestClient, user_a: dict):
@@ -503,7 +473,7 @@ def test_tenant_isolation_on_participants_and_trials(client: TestClient, user_a:
     assert trial_b.status_code == 404
 
 
-def test_schedule_without_seed_and_cross_tenant_fk_isolation(client: TestClient, user_a: dict, user_b: dict):
+def test_schedule_rejects_missing_legacy_cue_and_cross_tenant_fk_isolation(client: TestClient, user_a: dict, user_b: dict):
     hdr_a = auth_header(user_a["token"])
     hdr_b = auth_header(user_b["token"])
 
@@ -512,7 +482,7 @@ def test_schedule_without_seed_and_cross_tenant_fk_isolation(client: TestClient,
         headers=hdr_a,
         json={"pseudonym": "DOG-SEED-A", "owner_consent_confirmed": True, "welfare_review_confirmed": True},
     ).json()["id"]
-    c_a = client.post(
+    cue_res = client.post(
         "/api/experiments/cues",
         headers=hdr_a,
         json={
@@ -523,18 +493,19 @@ def test_schedule_without_seed_and_cross_tenant_fk_isolation(client: TestClient,
             "peak_spl_dba": 64.0,
             "f0_hz": 380.0,
         },
-    ).json()["id"]
+    )
+    assert cue_res.status_code == 410
+    c_a = "disabled-cue"
 
-    # Omitting randomization_seed must auto-generate a seed without NameError
+    # Schedules cannot reference cue audio that the app no longer creates.
     sched_res = client.post(
         "/api/experiments/schedules",
         headers=hdr_a,
         json={"participant_id": p_a, "cue_id": c_a, "session_number": 1, "total_trials": 8},
     )
-    assert sched_res.status_code == 201, sched_res.text
-    assert 100000 <= sched_res.json()["randomization_seed"] < 1000000
+    assert sched_res.status_code == 404
 
-    # User B cannot link User A's cue_id into User B's trial
+    # User B cannot link a missing or foreign cue_id into User B's trial.
     p_b = client.post(
         "/api/experiments/participants",
         headers=hdr_b,

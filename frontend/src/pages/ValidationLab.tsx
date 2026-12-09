@@ -356,7 +356,7 @@ export default function ValidationLab() {
             </div>
             <h2 style={{ margin: "0 0 6px 0", fontSize: 24 }}>Behavioural Validation & Controlled Field Trials</h2>
             <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-              Scientific stimulus-response framework to test whether dogs learn, distinguish, and execute intended actions to generated canine-inspired vocal cues.
+              Research logging for externally administered studies. This app does not generate or play experimental cues, tones, or noise.
             </p>
           </div>
 
@@ -949,7 +949,7 @@ export default function ValidationLab() {
                     </strong>
                     {" — "}
                     {cond === "target_engine_b_cue"
-                      ? "Play generated Engine B cue"
+                      ? "No app-generated cue; use only an independently approved original recording"
                       : cond.includes("silent")
                       ? "2.5s unmodulated silence"
                       : cond.includes("tone")
@@ -969,8 +969,12 @@ export default function ValidationLab() {
       {tab === "cues" && (
         <div className="stack">
           <div className="card stack" style={{ padding: 26, borderRadius: 18 }}>
-            <h3 style={{ margin: "0 0 12px 0", fontSize: 18 }}>Configure Reproducible Experimental Cue</h3>
+            <h3 style={{ margin: "0 0 12px 0", fontSize: 18 }}>Experimental Audio Cues Disabled</h3>
+            <p className="muted" role="status" style={{ margin: 0 }}>
+              Cue generation and playback are disabled. Existing cue records are retained as study metadata only.
+            </p>
             <form onSubmit={handleCreateCue} className="stack">
+              <fieldset disabled style={{ border: 0, padding: 0, margin: 0 }}>
               <div className="grid-3" style={{ gap: 14 }}>
                 <div>
                   <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Cue Label</label>
@@ -1056,9 +1060,10 @@ export default function ValidationLab() {
 
               <div className="row" style={{ justifyContent: "flex-end" }}>
                 <button type="submit" className="btn-primary" style={{ padding: "10px 22px" }}>
-                  Register Experimental Cue
+                  Sound generation disabled
                 </button>
               </div>
+              </fieldset>
             </form>
           </div>
 
